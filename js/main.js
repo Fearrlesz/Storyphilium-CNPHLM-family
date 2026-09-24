@@ -1,5 +1,5 @@
 // Точка входа: шапка, навигация, статусбар, роутер, горячие клавиши.
-import { store } from './store.js';
+import { store } from './store.js'; 
 import { $, el, toast, promptDialog, confirmDialog, todayKey, fmtNum } from './ui.js';
 import { EXPORT_FORMATS, runExport } from './exports.js';
 import { openPalette } from './palette.js';
