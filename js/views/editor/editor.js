@@ -317,7 +317,8 @@ export function mount(host) {
         el('button', { class: 'tbtn', title: 'Автоформатировать весь текст', text: '📐 Формат', onclick: formatWholeDocument }),
         el('button', { class: 'tbtn', title: 'Сохранить ревизию', text: '💾 Снимок', onclick: () => {
             store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
-            toast('Снимок сохранён', 'ok');
+            if (store.state.saveStatus === 'saved') toast('Снимок сохранён', 'ok');
+            else toast('Не удалось сохранить ревизию. Экспортируйте резервную копию.', 'err');
         }})
     ]);
     const spacer = el('div', { class: 'spacer' });

@@ -47,6 +47,16 @@ export function exportJson() {
     toast('JSON сохранён', 'ok');
 }
 
+export function exportBackup() {
+    const backup = store.createBackup();
+    downloadBlob(
+        JSON.stringify(backup, null, 2),
+        fileBase() + '_backup.json',
+        'application/json;charset=utf-8'
+    );
+    toast('Резервная копия экспортирована', 'ok');
+}
+
 /* ---------- Markdown ---------- */
 export function exportMarkdown() {
     const c = getContent();

@@ -16,7 +16,8 @@ export function mount(host) {
         el('div', { class: 'spacer' }),
         el('button', { class: 'btn btn-primary btn-sm', text: '💾 Сделать снимок', onclick: () => {
             store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
-            toast('Снимок сохранён', 'ok');
+            if (store.state.saveStatus === 'saved') toast('Снимок сохранён', 'ok');
+            else toast('Не удалось сохранить ревизию. Экспортируйте резервную копию.', 'err');
         }})
     ]);
 
@@ -53,8 +54,11 @@ function render(root) {
         const actions = el('div', { class: 'v-actions' }, [
             el('button', { class: 'btn btn-outline btn-sm', text: '↩ Восстановить', onclick: async () => {
                 if (await confirmDialog('Восстановить?', 'Текущий текст заменится. Перед этим создадим снимок текущего.', { okLabel: 'Восстановить' })) {
-                    store.restoreVersion(v.id);
-                    toast('Восстановлено', 'ok');
+                    if (store.restoreVersion(v.id) && store.state.saveStatus === 'saved') {
+                        toast('Восстановлено', 'ok');
+                    } else {
+                        toast('Не удалось сохранить восстановленную версию. Экспортируйте резервную копию.', 'err');
+                    }
                     location.hash = '#/editor';
                 }
             }}),

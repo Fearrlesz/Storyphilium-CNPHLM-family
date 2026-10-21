@@ -112,8 +112,8 @@ function addFromSelection() {
                     createdAt: Date.now(),
                     resolved: false
                 });
-                store.saveProject();
-                toast('Заметка добавлена', 'ok');
+                if (store.saveProject().ok) toast('Заметка добавлена', 'ok');
+                else toast('Не удалось сохранить заметку. Экспортируйте резервную копию.', 'err');
                 /* ✅ ИСПРАВЛЕНО: перерисовываем только список, без повторного mount() */
                 render(document.getElementById('notesBody'));
             }}

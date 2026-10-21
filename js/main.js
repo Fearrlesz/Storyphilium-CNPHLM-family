@@ -1,7 +1,7 @@
 // Точка входа: шапка, навигация, статусбар, роутер, горячие клавиши.
 import { store } from './store.js';
 import { $, el, toast, promptDialog, confirmDialog, todayKey, fmtNum } from './ui.js';
-import { EXPORT_FORMATS, runExport } from './exports.js';
+import { EXPORT_FORMATS, exportBackup, runExport } from './exports.js';
 import { openPalette } from './palette.js';
 import { pomodoro, computeStreak } from './features.js';
 
@@ -54,7 +54,9 @@ function buildTopbar() {
     const projSel = el('div', { class: 'project-selector' });
     const sel = el('select', { id: 'projectSelect' });
     refreshProjectSelect(sel);
-    sel.addEventListener('change', () => store.loadProject(sel.value));
+    sel.addEventListener('change', () => {
+        if (!store.loadProject(sel.value)) sel.value = store.state.currentProject;
+    });
     projSel.appendChild(sel);
     projSel.appendChild(el('button', { class: 'btn btn-secondary btn-sm', text: '＋', title: 'Новый проект', onclick: async () => {
         const name = await promptDialog('Новый проект', 'Сценарий ' + new Date().toLocaleDateString('ru-RU'), 'Название');
@@ -66,9 +68,13 @@ function buildTopbar() {
         const cur = store.state.currentProject;
         if (cur === 'default') return toast('Проект default удалить нельзя', 'warn');
         if (!await confirmDialog('Удалить проект?', `Проект «${cur}» и все его ревизии будут удалены безвозвратно.`, { okLabel: 'Удалить', danger: true })) return;
-        store.deleteProject(cur);
-        refreshProjectSelect(sel);
-        toast('Удалено');
+        if (store.deleteProject(cur)) {
+            refreshProjectSelect(sel);
+            toast('Удалено');
+        } else {
+            sel.value = store.state.currentProject;
+            toast('Не удалось удалить проект. Проверьте состояние хранилища.', 'err');
+        }
     }}));
     top.appendChild(projSel);
 
@@ -139,12 +145,39 @@ function buildStatusbar() {
     const dot = el('span', { class: 'dot saved', id: 'saveDot' });
     const txt = el('span', { id: 'saveText', text: 'Сохранено' });
     bar.appendChild(el('span', { class: 'stat' }, [dot, txt]));
+    bar.appendChild(el('button', {
+        class: 'btn btn-outline btn-sm',
+        id: 'backupExportBtn',
+        text: 'Экспорт резервной копии',
+        title: 'Скачать копию сценария и данных проекта',
+        style: 'display:none;',
+        onclick: exportBackup
+    }));
 
     bar.appendChild(el('span', { class: 'stat hint', html: '<kbd>Ctrl+K</kbd> палитра <kbd>Ctrl+F</kbd> фокус <kbd>Ctrl+S</kbd> сохранить' }));
 }
 
 function applyTheme() {
     document.documentElement.setAttribute('data-theme', store.state.ui.theme);
+}
+
+function updateSaveStatus(status = store.state.saveStatus) {
+    const dot = document.getElementById('saveDot');
+    const txt = document.getElementById('saveText');
+    const backupButton = document.getElementById('backupExportBtn');
+    if (!dot || !txt) return;
+    const labels = {
+        saved: 'Сохранено',
+        dirty: 'Есть несохранённые изменения',
+        saving: 'Сохранение…',
+        error: 'Ошибка сохранения'
+    };
+    dot.className = 'dot ' + status;
+    txt.textContent = labels[status] || labels.error;
+    if (backupButton) {
+        backupButton.style.display = status === 'error' ? '' : 'none';
+        backupButton.title = store.state.saveError?.message || 'Скачать копию сценария и данных проекта';
+    }
 }
 
 /* ---- Router ---- */
@@ -212,8 +245,8 @@ document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
     if (mod && e.key.toLowerCase() === 's') {
-        e.preventDefault(); store.saveProject();
-        toast('Сохранено', 'ok');
+        e.preventDefault();
+        if (store.saveProject().ok) toast('Сохранено', 'ok');
         return;
     }
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); store.setUI({ focus: !store.state.ui.focus }); return; }
@@ -251,12 +284,9 @@ store.on('ui:changed', patch => {
     }
 });
 
-store.on('save:status', status => {
-    const dot = document.getElementById('saveDot');
-    const txt = document.getElementById('saveText');
-    if (!dot) return;
-    if (status === 'saving') { dot.className = 'dot saving'; txt.textContent = 'Сохранение…'; }
-    else { dot.className = 'dot saved'; txt.textContent = 'Сохранено'; }
+store.on('save:status', updateSaveStatus);
+store.on('storage:error', error => {
+    toast('Не удалось сохранить настройки: ' + (error?.message || 'ошибка хранилища'), 'err');
 });
 
 store.on('project:changed', () => {
@@ -270,6 +300,7 @@ function boot() {
     buildTopbar();
     buildNav();
     buildStatusbar();
+    updateSaveStatus();
     document.body.classList.toggle('focus-mode', !!store.state.ui.focus);
 
     if (!location.hash) location.hash = '#/editor';

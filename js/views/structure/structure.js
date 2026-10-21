@@ -95,8 +95,7 @@ function renderBeats(root) {
         el('button', { class: 'btn btn-outline btn-sm', text: 'Сбросить структуру', onclick: async () => {
             if (await confirmDialog('Сбросить структуру?', 'Все биты будут удалены.')) {
                 store.state.project.beats = [];
-                store.saveProject();
-                toast('Структура сброшена');
+                if (store.saveProject().ok) toast('Структура сброшена');
                 mount(document.getElementById('view'));
             }
         }})
@@ -169,8 +168,8 @@ function applyTemplate(tpl) {
         });
     });
     store.state.project.beats = beats;
-    store.saveProject();
-    toast('Шаблон применён: ' + tpl.name, 'ok');
+    if (store.saveProject().ok) toast('Шаблон применён: ' + tpl.name, 'ok');
+    else toast('Не удалось сохранить изменения. Экспортируйте резервную копию.', 'err');
     mount(document.getElementById('view'));
 }
 
@@ -283,8 +282,8 @@ function syncCards() {
     for (const k in cards) {
         if (!scenes.find(s => String(s.num) === k)) { delete cards[k]; removed++; }
     }
-    store.saveProject();
-    toast(`Карточки обновлены: +${added}, −${removed}`, 'ok');
+    if (store.saveProject().ok) toast(`Карточки обновлены: +${added}, −${removed}`, 'ok');
+    else toast('Не удалось сохранить изменения. Экспортируйте резервную копию.', 'err');
     mount(document.getElementById('view'));
 }
 
