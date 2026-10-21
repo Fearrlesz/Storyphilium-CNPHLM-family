@@ -1,0 +1,21 @@
+/* ============ NOTES VIEW ============ */
+.note-item {
+    background: var(--bg-card);
+    border: var(--border-light);
+    border-left: 3px solid var(--warn);
+    border-radius: var(--radius-xs);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.note-item.resolved { opacity: 0.55; border-left-color: var(--ok); }
+.note-item .note-anchor {
+    font-size: 11px; color: var(--text-light);
+    font-style: italic;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.note-item .note-text { font-size: 13px; }
+.note-item .note-actions { display: flex; gap: 6px; margin-top: 4px; }
+

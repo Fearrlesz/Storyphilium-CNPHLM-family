@@ -1,8 +1,8 @@
 // Структура: акты и биты + карточки сцен + шаблоны.
-import { store } from '../store.js';
-import { el, toast, openModal, confirmDialog, promptDialog } from '../ui.js';
-import { parseScript } from '../parser.js';
-import { STORY_TEMPLATES } from '../templates.js';
+import { store } from '../../store.js';
+import { el, toast, openModal, confirmDialog, promptDialog } from '../../ui.js';
+import { parseScript } from '../../parser.js';
+import { STORY_TEMPLATES } from '../../templates.js';
 
 let _unsubs = [];
 

@@ -1,8 +1,8 @@
 // Редактор: textarea + вставки + сайдбар сцен/персонажей/заметок + find/replace.
-import { store } from '../store.js';
-import { $, el, toast, debounce, promptDialog, confirmDialog, fmtNum, todayKey } from '../ui.js';
-import { parseScript, countWords } from '../parser.js';
-import { fixRussianTypography, pomodoro } from '../features.js';
+import { store } from '../../store.js';
+import { $, el, toast, debounce, promptDialog, confirmDialog, fmtNum, todayKey } from '../../ui.js';
+import { parseScript, countWords } from '../../parser.js';
+import { fixRussianTypography, pomodoro } from '../../features.js';
 
 let ta = null;
 let sidebar = null;

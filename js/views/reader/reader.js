@@ -1,6 +1,6 @@
 // Читательский вид: типографская вёрстка сценария.
-import { store } from '../store.js';
-import { el } from '../ui.js';
+import { store } from '../../store.js';
+import { el } from '../../ui.js';
 
 let _unsubs = [];
 

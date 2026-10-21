@@ -1,0 +1,15 @@
+/* ============ VERSIONS ============ */
+.version-item {
+    background: var(--bg-card);
+    border: var(--border-light);
+    border-radius: var(--radius-xs);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex; align-items: center; gap: 12px;
+}
+.version-item .v-info { flex: 1; min-width: 0; }
+.version-item .v-name { font-weight: 600; font-size: 13px; }
+.version-item .v-meta { font-size: 11px; color: var(--text-light); margin-top: 2px; }
+.version-item .v-actions { display: flex; gap: 6px; }
+.version-item.auto .v-name::before { content: "⏱ "; opacity: 0.6; }
+

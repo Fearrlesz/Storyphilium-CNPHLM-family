@@ -1,6 +1,6 @@
 // Ревизии: снимки, восстановление, простой диф.
-import { store } from '../store.js';
-import { el, toast, openModal, confirmDialog, fmtDate, escapeHtml } from '../ui.js';
+import { store } from '../../store.js';
+import { el, toast, openModal, confirmDialog, fmtDate, escapeHtml } from '../../ui.js';
 
 let _unsubs = [];
 

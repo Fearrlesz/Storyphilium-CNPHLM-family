@@ -1,0 +1,143 @@
+/* ============ BUTTONS ============ */
+.btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    font-weight: 600; font-size: 12px; padding: 8px 14px;
+    border: 1px solid transparent; border-radius: var(--radius-sm);
+    white-space: nowrap; letter-spacing: 0.2px;
+    background: var(--bg-card); color: var(--text-primary);
+    min-height: 34px;
+    transition:
+        background-color var(--transition),
+        border-color var(--transition),
+        color var(--transition),
+        transform var(--transition),
+        box-shadow var(--transition);
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: translateY(0); }
+.btn--primary {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    box-shadow: var(--shadow-accent);
+}
+.btn--primary:hover { background: var(--accent-hover); }
+.btn--secondary {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: var(--border-light);
+}
+.btn--secondary:hover { border-color: var(--accent); }
+.btn--outline {
+    background: transparent;
+    color: var(--text-secondary);
+    border: var(--border-light);
+}
+.btn--outline:hover {
+    background: var(--bg-card);
+    border-color: var(--accent);
+    color: var(--text-primary);
+}
+.btn--danger {
+    background: transparent;
+    color: var(--danger);
+    border: var(--border-light);
+}
+.btn--danger:hover {
+    background: color-mix(in srgb, var(--danger) 12%, transparent);
+    border-color: var(--danger);
+}
+.btn--sm { font-size: 11px; padding: 6px 10px; min-height: 30px; }
+.btn--icon { padding: 8px 10px; min-width: 36px; }
+.btn.is-active {
+    background: var(--accent);
+    color: var(--accent-contrast);
+    border-color: var(--accent);
+}
+
+/* ============ FORM ELEMENTS ============ */
+.input, .select, .textarea {
+    padding: 8px 12px;
+    border: var(--border-light);
+    border-radius: var(--radius-xs);
+    background: var(--bg-input);
+    color: var(--text-primary);
+    font-size: 13px;
+    outline: none;
+    transition:
+        border-color var(--transition),
+        background-color var(--transition),
+        box-shadow var(--transition);
+}
+.input:focus-visible,
+.select:focus-visible,
+.textarea:focus-visible {
+    border-color: var(--accent);
+    background: var(--bg-input-focus);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.textarea { resize: vertical; font-family: inherit; }
+
+.field { display: flex; flex-direction: column; gap: 5px; }
+.field label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+    color: var(--text-light); font-weight: 600;
+}
+
+/* ============ CARDS / LISTS ============ */
+.card {
+    background: var(--bg-card);
+    border: var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 14px 16px;
+    transition:
+        border-color var(--transition),
+        transform var(--transition),
+        box-shadow var(--transition);
+}
+.card:hover { border-color: var(--accent-border); }
+.card .card-title { font-weight: 700; font-size: 14px; margin-bottom: 6px; }
+.card .card-sub { font-size: 12px; color: var(--text-secondary); }
+
+.list-item {
+    padding: 10px 12px;
+    border-radius: var(--radius-xs);
+    border: var(--border-light);
+    background: var(--bg-card);
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition:
+        border-color var(--transition),
+        transform var(--transition),
+        background-color var(--transition);
+}
+.list-item:hover { border-color: var(--accent); transform: translateX(2px); }
+.list-item.is-active { border-color: var(--accent); background: var(--accent-light); }
+
+/* ============ VIEW LAYOUT ============ */
+.view {
+    flex: 1;
+    width: 100%;
+    max-width: 100%;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+.view-header {
+    padding: 14px 20px;
+    border-bottom: var(--border-light);
+    display: flex; align-items: center; gap: 12px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+.view-header h2 { font-size: 17px; font-weight: 700; }
+.view-header .sub { font-size: 12px; color: var(--text-secondary); }
+.view-header .spacer { flex: 1; }
+.view-body {
+    flex: 1;
+    overflow: auto;
+    padding: 16px 20px;
+    min-height: 0;
+}
+.view-body.no-pad { padding: 0; }
+

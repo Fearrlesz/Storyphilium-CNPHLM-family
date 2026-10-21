@@ -1,6 +1,6 @@
 // Заметки: привязанные к позициям в тексте + свободные.
-import { store } from '../store.js';
-import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '../ui.js';
+import { store } from '../../store.js';
+import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '../../ui.js';
 
 let _unsubs = [];
 

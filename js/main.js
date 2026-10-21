@@ -5,13 +5,13 @@ import { EXPORT_FORMATS, runExport } from './exports.js';
 import { openPalette } from './palette.js';
 import { pomodoro, computeStreak } from './features.js';
 
-import * as Editor from './views/editor.js';
-import * as Structure from './views/structure.js';
-import * as Characters from './views/characters.js';
-import * as Notes from './views/notes.js';
-import * as Reader from './views/reader.js';
-import * as Dashboard from './views/dashboard.js';
-import * as Versions from './views/versions.js';
+import * as Editor from './views/editor/editor.js';
+import * as Structure from './views/structure/structure.js';
+import * as Characters from './views/characters/characters.js';
+import * as Notes from './views/notes/notes.js';
+import * as Reader from './views/reader/reader.js';
+import * as Dashboard from './views/dashboard/dashboard.js';
+import * as Versions from './views/versions/versions.js';
 
 const VIEWS = [
     ['editor', '', 'Редактор', Editor],
