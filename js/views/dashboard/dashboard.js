@@ -25,11 +25,14 @@ export function mount(host) {
     host.appendChild(view);
 
     render(body);
-    _tickInterval = setInterval(() => updatePomodoro(body), 1000);
+    syncPomodoroInterval(body);
 
     _unsubs.push(store.on('content:changed', () => render(body)));
     _unsubs.push(store.on('project:changed', () => render(body)));
-    _unsubs.push(store.on('discipline:changed', () => render(body)));
+    _unsubs.push(store.on('discipline:changed', () => {
+        render(body);
+        syncPomodoroInterval(body);
+    }));
 }
 
 export function unmount() {
@@ -76,7 +79,7 @@ function render(root) {
     root.appendChild(grid);
 
     /* ---- Помодоро + heatmap ---- */
-    const row = el('div', { style: 'display:grid;grid-template-columns:minmax(240px, 1fr) 2fr;gap:16px;margin-bottom:20px;' });
+    const row = el('div', { class: 'dash-layout' });
 
     const pomo = el('div', { class: 'pomodoro', id: 'pomodoroBox' });
     pomo.innerHTML = pomodoroHtml();
@@ -105,7 +108,7 @@ function render(root) {
     root.appendChild(row);
 
     /* ---- Аналитика ---- */
-    const analytics = el('div', { style: 'display:grid;grid-template-columns:1fr 1fr;gap:16px;' });
+    const analytics = el('div', { class: 'dash-analytics' });
 
     // Диалог vs действие
     let dialogueW = 0, actionW = 0;
@@ -153,7 +156,9 @@ function metricCard(label, valueHtml, sub) {
     const c = el('div', { class: 'metric' });
     c.appendChild(el('div', { class: 'metric-label', text: label }));
     if (typeof valueHtml === 'string' && valueHtml.includes('<svg')) {
-        c.innerHTML += `<div class="metric-value">${valueHtml}</div>`;
+        const value = el('div', { class: 'metric-value' });
+        value.insertAdjacentHTML('beforeend', valueHtml);
+        c.appendChild(value);
     } else {
         c.appendChild(el('div', { class: 'metric-value', text: valueHtml }));
     }
@@ -227,8 +232,17 @@ function wirePomodoro(root) {
     });
 }
 
-function updatePomodoro() {
-    const node = document.getElementById('pTime');
+function syncPomodoroInterval(root) {
+    if (store.state.discipline.pomodoro.state === 'running') {
+        if (_tickInterval === null) _tickInterval = setInterval(() => updatePomodoro(root), 1000);
+    } else {
+        clearInterval(_tickInterval);
+        _tickInterval = null;
+    }
+}
+
+function updatePomodoro(root) {
+    const node = root.querySelector('#pTime');
     if (!node) return;
     const remain = pomodoro.getRemaining();
     const m = String(Math.floor(remain / 60)).padStart(2, '0');

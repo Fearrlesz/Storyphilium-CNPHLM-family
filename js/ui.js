@@ -36,7 +36,10 @@ export function toast(text, kind = '') {
 }
 
 /* ---------- Modal ---------- */
-export function openModal({ title, body, actions = [], wide = false }) {
+let activeModalClose = null;
+
+export function openModal({ title, body, actions = [], wide = false, onClose }) {
+    if (activeModalClose) activeModalClose();
     const host = document.getElementById('modal-host');
     host.innerHTML = '';
     host.classList.add('open');
@@ -65,10 +68,24 @@ export function openModal({ title, body, actions = [], wide = false }) {
     host.appendChild(modal);
     host.onclick = e => { if (e.target === host) close(); };
 
+    let closed = false;
+    function onKeydown(e) {
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            close();
+        }
+    }
     function close() {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKeydown);
+        if (activeModalClose === close) activeModalClose = null;
         host.classList.remove('open');
         host.innerHTML = '';
+        if (onClose) onClose();
     }
+    activeModalClose = close;
+    document.addEventListener('keydown', onKeydown);
     return { close, body: bodyEl, modal };
 }
 
@@ -80,7 +97,8 @@ export function confirmDialog(title, message, { okLabel = 'Да', cancelLabel = 
             actions: [
                 { label: cancelLabel, onClick: () => resolve(false) },
                 { label: okLabel, kind: danger ? 'btn-danger' : 'btn-primary', onClick: () => resolve(true) }
-            ]
+                ],
+                onClose: () => resolve(false)
         });
     });
 }
@@ -98,7 +116,8 @@ export function promptDialog(title, defaultValue = '', label = 'Значение
             actions: [
                 { label: 'Отмена', onClick: () => resolve(null) },
                 { label: 'ОК', kind: 'btn-primary', onClick: () => resolve(input.value.trim()) }
-            ]
+                ],
+                onClose: () => resolve(null)
         });
         setTimeout(() => input.focus(), 30);
         input.addEventListener('keydown', e => {

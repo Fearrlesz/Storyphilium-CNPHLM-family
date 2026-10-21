@@ -5,6 +5,11 @@ const LS_PROJECT  = n => `sp.project.${n}`;
 const LS_UI       = 'sp.ui';
 const LS_DISCIPLINE = 'sp.discipline';
 
+function localDateKey() {
+    const date = new Date();
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 function readJSON(key, fallback) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
 }
@@ -96,8 +101,7 @@ class Store {
     _ensureProject() {
         const names = this._listProjects();
         if (!names.includes(this.state.currentProject)) this.state.currentProject = names[0];
-        const data = readJSON(LS_PROJECT(LS_PROJECT, this.state.currentProject), null)
-                  || readJSON(LS_PROJECT(this.state.currentProject), null);
+        const data = readJSON(LS_PROJECT(this.state.currentProject), null);
         this.state.project = data || DEFAULT_PROJECT();
         this.state.project.name = this.state.currentProject;
         // Миграция: гарантируем наличие полей.
@@ -162,7 +166,7 @@ class Store {
     }
 
     _addProgress(deltaWords) {
-        const key = new Date().toISOString().slice(0, 10);
+        const key = localDateKey();
         const dp = this.state.project.dailyProgress;
         if (!dp[key]) dp[key] = { words: 0, minutes: 0 };
         dp[key].words += deltaWords;
