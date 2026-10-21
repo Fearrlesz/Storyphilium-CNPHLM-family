@@ -170,14 +170,42 @@ function renderView() {
         b.classList.toggle('active', b.dataset.route === route);
     });
 
-    currentMount.mount(viewHost);
+    try {
+        currentMount.mount(viewHost);
 
-    /* ✅ ИСПРАВЛЕНО: панель заметок редактора стартует свёрнутой.
-       Скрипт занимает всю ширину, панель выезжает слева по кнопке в editor.js. */
-    autoCloseEditorSidebar(viewHost);
+        /* ✅ ИСПРАВЛЕНО: панель заметок редактора стартует свёрнутой.
+           Скрипт занимает всю ширину, панель выезжает слева по кнопке в editor.js. */
+        autoCloseEditorSidebar(viewHost);
+    } catch (error) {
+        console.error('Не удалось загрузить раздел:', error);
+        viewHost.innerHTML = '';
+        const fallback = el('div', { class: 'empty-state' }, [
+            el('div', { class: 'es-ico', text: '⚠' }),
+            el('div', { class: 'es-title', text: 'Не удалось загрузить этот раздел. Попробуйте обновить страницу' }),
+            el('button', {
+                class: 'btn btn-primary',
+                text: 'Перезагрузить',
+                onclick: () => location.reload()
+            })
+        ]);
+        viewHost.appendChild(fallback);
+    }
 }
 
 /* ---- Global events ---- */
+window.addEventListener('error', event => {
+    const message = event.message || event.error?.message || 'Неизвестная ошибка';
+    console.error('Глобальная ошибка:', event.error || event);
+    toast('Произошла ошибка: ' + message, 'err');
+});
+
+window.addEventListener('unhandledrejection', event => {
+    const reason = event.reason;
+    const message = reason?.message || String(reason || 'Неизвестная ошибка');
+    console.error('Необработанное отклонение Promise:', reason);
+    toast('Произошла ошибка: ' + message, 'err');
+});
+
 window.addEventListener('hashchange', renderView);
 
 document.addEventListener('keydown', e => {
