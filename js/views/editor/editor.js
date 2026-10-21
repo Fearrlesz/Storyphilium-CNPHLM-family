@@ -8,6 +8,8 @@ let ta = null;
 let sidebar = null;
 let sidebarToggleBtn = null;
 let typeIndicator = null;
+let typewriterToggleBtn = null;
+let typewriterMode = false;
 let currentSideTab = 'scenes';
 let _unsubs = [];
 
@@ -20,16 +22,20 @@ let _unsubs = [];
 const LINE_INDENT = {
     scene: 0,
     action: 0,
-    character: 34,   // визуальный центр кадра
-    dialogue: 24
+    character: 20,
+    parenthetical: 14,
+    dialogue: 10,
+    transition: 0
 };
 
-const TYPE_CYCLE = ['action', 'character', 'dialogue', 'scene'];
+const TYPE_CYCLE = ['action', 'scene', 'character', 'dialogue', 'parenthetical', 'transition'];
 const TYPE_LABEL = {
     action: 'Действие',
     character: 'Персонаж',
     dialogue: 'Диалог',
     scene: 'Сцена',
+    parenthetical: 'Ремарка',
+    transition: 'Переход',
     empty: '—'
 };
 
@@ -42,6 +48,10 @@ function lineBounds(value, pos) {
 
 function isSceneLine(trimmed) {
     return /^(НАР|ИНТ|ЭКСТ)[\.\s]/i.test(trimmed);
+}
+
+function isTransitionLine(trimmed) {
+    return /^(ЗАТЕМНЕНИЕ|ПЕРЕХОД\s*:|НАПЛЫВ|СМАЗКА|CUT TO:|FADE|SMASH CUT|DISSOLVE|ТИТР|TITLES?)/i.test(trimmed);
 }
 
 function looksLikeCharacter(trimmed) {
@@ -59,20 +69,13 @@ function looksLikeCharacter(trimmed) {
 }
 
 function prevNonEmptyType(value, lineStart) {
-    let end = lineStart - 1;
-    while (end >= 0) {
-        const start = value.lastIndexOf('\n', end - 1) + 1;
-        const line = value.slice(start, end).trim();
-        if (line) {
-            if (isSceneLine(line)) return 'scene';
-            const indent = value.slice(start, end).length - value.slice(start, end).trimStart().length;
-            if (indent >= LINE_INDENT.character - 3) return 'character';
-            if (indent >= LINE_INDENT.dialogue - 3) return 'dialogue';
-            return 'action';
-        }
-        end = start - 1;
+    let previousType = null;
+    const previousLines = value.slice(0, lineStart).split('\n');
+    for (const line of previousLines) {
+        const type = detectLineType(line, previousType);
+        if (type !== 'empty') previousType = type;
     }
-    return null;
+    return previousType;
 }
 
 /* Тип текущей строки — по отступу, с фолбэком на контент */
@@ -80,8 +83,14 @@ function detectLineType(rawLine, prevType) {
     const trimmed = rawLine.trim();
     if (!trimmed) return 'empty';
     if (isSceneLine(trimmed)) return 'scene';
+    if (isTransitionLine(trimmed)) return 'transition';
+    if (trimmed.startsWith('(')) return 'parenthetical';
     const indent = rawLine.length - rawLine.trimStart().length;
-    if (indent >= LINE_INDENT.character - 3) return 'character';
+    if (indent >= 31) return 'character';
+    if (indent >= LINE_INDENT.character - 3 &&
+        (prevType === 'scene' || prevType === 'action' || !prevType || prevType === 'empty' || prevType === 'transition')) {
+        return 'character';
+    }
     if (indent >= LINE_INDENT.dialogue - 3) return 'dialogue';
     // без отступа — смотрим на контент и контекст
     if (looksLikeCharacter(trimmed) &&
@@ -102,7 +111,7 @@ function currentLineType() {
 
 function formatLineText(trimmed, type) {
     const pad = ' '.repeat(LINE_INDENT[type] || 0);
-    if (type === 'scene' || type === 'character') return pad + trimmed.toUpperCase();
+    if (type === 'scene' || type === 'character' || type === 'transition') return pad + trimmed.toUpperCase();
     return pad + trimmed;
 }
 
@@ -147,6 +156,53 @@ function cycleLineType(reverse = false) {
     applyLineType(TYPE_CYCLE[idx]);
 }
 
+function completeCharacterName() {
+    if (!ta || ta.selectionStart !== ta.selectionEnd) return false;
+    const pos = ta.selectionEnd;
+    const { lineStart, lineEnd, line } = lineBounds(ta.value, pos);
+    const cursorOffset = pos - lineStart;
+    const typedName = line.slice(0, cursorOffset).trim();
+    if (!typedName || line.slice(cursorOffset).trim()) return false;
+
+    const prevType = prevNonEmptyType(ta.value, lineStart);
+    if (detectLineType(line, prevType) !== 'character') return false;
+
+    const prefix = typedName.toUpperCase();
+    const names = parseScript(ta.value).characters.map(character => character.name);
+    if (names.includes(prefix)) return false;
+    const matches = names.filter(name => name.startsWith(prefix));
+    if (matches.length !== 1) return false;
+
+    const completed = ' '.repeat(LINE_INDENT.character) + matches[0] +
+        '\n' + ' '.repeat(LINE_INDENT.dialogue);
+    ta.value = ta.value.slice(0, lineStart) + completed + ta.value.slice(lineEnd);
+    const nextPos = lineStart + completed.length;
+    ta.setSelectionRange(nextPos, nextPos);
+    store.setContent(ta.value);
+    updateSidebar(); updateStats(); updateTypeIndicator();
+    centerCaret();
+    return true;
+}
+
+function toggleTypewriterMode() {
+    typewriterMode = !typewriterMode;
+    if (typewriterToggleBtn) typewriterToggleBtn.classList.toggle('is-active', typewriterMode);
+    centerCaret();
+}
+
+function centerCaret() {
+    if (!typewriterMode || !ta) return;
+    const style = getComputedStyle(ta);
+    const lineHeight = parseFloat(style.lineHeight) || 24;
+    const paddingTop = parseFloat(style.paddingTop) || 0;
+    const paddingBottom = parseFloat(style.paddingBottom) || 0;
+    const lineIndex = ta.value.slice(0, ta.selectionStart).split('\n').length - 1;
+    const caretTop = paddingTop + lineIndex * lineHeight;
+    const centerOffset = (ta.clientHeight - paddingTop - paddingBottom - lineHeight) / 2;
+    const maxScroll = Math.max(0, ta.scrollHeight - ta.clientHeight);
+    ta.scrollTop = Math.min(maxScroll, Math.max(0, caretTop - centerOffset));
+}
+
 function handleSmartEnter(e) {
     const value = ta.value;
     const start = ta.selectionStart;
@@ -188,6 +244,8 @@ function handleSmartEnter(e) {
         if (curType === 'scene') {
             insert = '\n\n'; // пустая + действие
         } else if (curType === 'character' || curType === 'dialogue') {
+            insert = '\n' + ' '.repeat(LINE_INDENT.dialogue);
+        } else if (curType === 'parenthetical') {
             insert = '\n' + ' '.repeat(LINE_INDENT.dialogue);
         } else {
             insert = '\n';
@@ -250,6 +308,12 @@ export function mount(host) {
                 toast('Типографика исправлена', 'ok');
             } else toast('Нечего исправлять');
         }}),
+        typewriterToggleBtn = el('button', {
+            class: 'tbtn' + (typewriterMode ? ' is-active' : ''),
+            title: 'Держать строку с курсором по центру редактора',
+            text: '◎ Центр',
+            onclick: toggleTypewriterMode
+        }),
         el('button', { class: 'tbtn', title: 'Автоформатировать весь текст', text: '📐 Формат', onclick: formatWholeDocument }),
         el('button', { class: 'tbtn', title: 'Сохранить ревизию', text: '💾 Снимок', onclick: () => {
             store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
@@ -306,6 +370,7 @@ export function mount(host) {
     ta.addEventListener('keydown', e => {
         if (e.key === 'Tab') {
             e.preventDefault();
+            if (!e.shiftKey && completeCharacterName()) return;
             cycleLineType(e.shiftKey);
         } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
             handleSmartEnter(e);
@@ -320,7 +385,10 @@ export function mount(host) {
         }
     });
 
-    ['click', 'keyup', 'select'].forEach(ev => ta.addEventListener(ev, updateTypeIndicator));
+    ['click', 'keyup', 'select', 'input'].forEach(ev => ta.addEventListener(ev, () => {
+        updateTypeIndicator();
+        centerCaret();
+    }));
 
     _unsubs.push(store.on('project:changed', () => {
         ta.value = store.state.project.content || '';
@@ -356,7 +424,7 @@ export function unmount() {
     document.body.classList.remove('focus-mode');
     const exitBtn = document.getElementById('exitFocusBtn');
     if (exitBtn) exitBtn.remove();
-    ta = null; sidebar = null; sidebarToggleBtn = null; typeIndicator = null;
+    ta = null; sidebar = null; sidebarToggleBtn = null; typeIndicator = null; typewriterToggleBtn = null;
 }
 
 function ensureExitFocusBtn() {
@@ -503,6 +571,7 @@ function jumpToLine(lineIndex) {
     ta.setSelectionRange(pos, pos);
     const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
     ta.scrollTop = Math.max(0, lineIndex * lh - 120);
+    centerCaret();
 }
 
 /* ============ Статистика ============ */
