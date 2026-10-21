@@ -1,5 +1,5 @@
 // Точка входа: шапка, навигация, статусбар, роутер, горячие клавиши.
-import { store } from './store.js'; 
+import { store } from './store.js';
 import { $, el, toast, promptDialog, confirmDialog, todayKey, fmtNum } from './ui.js';
 import { EXPORT_FORMATS, runExport } from './exports.js';
 import { openPalette } from './palette.js';
@@ -14,31 +14,39 @@ import * as Dashboard from './views/dashboard.js';
 import * as Versions from './views/versions.js';
 
 const VIEWS = [
-    ['editor', '📝', 'Редактор', Editor],
-    ['structure', '🧩', 'Структура', Structure],
-    ['characters', '👥', 'Персонажи', Characters],
-    ['notes', '🗒', 'Заметки', Notes],
-    ['reader', '📖', 'Читатель', Reader],
-    ['dashboard', '📊', 'Дэшборд', Dashboard],
-    ['versions', '🕘', 'Ревизии', Versions]
+    ['editor', '', 'Редактор', Editor],
+    ['structure', '', 'Структура', Structure],
+    ['characters', '', 'Персонажи', Characters],
+    ['notes', '', 'Заметки', Notes],
+    ['reader', '', 'Читатель', Reader],
+    ['dashboard', '', 'Дэшборд', Dashboard],
+    ['versions', '', 'Ревизии', Versions]
 ];
 
 const THEMES = [
-    ['cosmic', '🌌 Космос'], ['espresso', '☕ Эспрессо'],
-    ['neural-white', '⬜ Neural White'], ['emerald', '🌿 Изумруд'],
-    ['neural-blue', '🔵 Neural Blue']
+    ['cosmic', 'Космическая пыль'], ['espresso', 'Ароматный эспрессо'],
+    ['neural-white', ''], ['emerald', 'Изумрудный город'],
+    ['neural-blue', 'Лазурные волны']
 ];
 
 let currentView = null;
 let currentMount = null;
 
+/* ✅ ИСПРАВЛЕНО: общий помощник — свернуть панель редактора после mount */
+function autoCloseEditorSidebar(host) {
+    const side = host.querySelector('.editor-side');
+    if (side && !side.classList.contains('closed')) {
+        side.classList.add('closed');
+    }
+}
+
 function buildTopbar() {
     const top = document.getElementById('topbar');
     top.innerHTML = '';
     const brand = el('div', { class: 'brand' }, [
-        el('span', { class: 'story', text: 'СЦЕНАРИУМ' }),
+        el('span', { class: 'story', text: 'Сторифилиум' }),
         el('span', { class: 'sep', text: '·' }),
-        el('span', { class: 'family', text: 'среда сценариста' })
+        el('span', { class: 'family', text: 'Храм Честных Историй' })
     ]);
     top.appendChild(brand);
 
@@ -83,7 +91,7 @@ function buildTopbar() {
     for (const f of EXPORT_FORMATS) expSel.appendChild(el('option', { value: f.id, text: f.label }));
     expSel.addEventListener('change', () => { runExport(expSel.value); expSel.selectedIndex = 0; });
     top.appendChild(expSel);
-    top.appendChild(el('button', { class: 'btn btn-primary btn-sm', text: '📄 Экспорт', onclick: () => runExport(expSel.value) }));
+    top.appendChild(el('button', { class: 'btn btn-primary btn-sm', text: 'Экспорт', onclick: () => runExport(expSel.value) }));
 }
 
 function refreshProjectSelect(sel) {
@@ -111,19 +119,19 @@ function buildStatusbar() {
     const bar = document.getElementById('statusbar');
     bar.innerHTML = '';
     bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '📝 <span class="num" id="stat-chars">0</span>' })
+        el('span', { html: '<span class="num" id="stat-chars">0</span>' })
     ]));
     bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '📖 <span class="num" id="stat-words">0</span>' })
+        el('span', { html: '<span class="num" id="stat-words">0</span>' })
     ]));
     bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '🎬 <span class="num" id="stat-scenes">0</span>' })
+        el('span', { html: '<span class="num" id="stat-scenes">0</span>' })
     ]));
     bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '👤 <span class="num" id="stat-characters">0</span>' })
+        el('span', { html: '<span class="num" id="stat-characters">0</span>' })
     ]));
     bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '📄 <span class="num" id="stat-pages">0</span>' })
+        el('span', { html: '<span class="num" id="stat-pages">0</span>' })
     ]));
 
     bar.appendChild(el('span', { class: 'spacer' }));
@@ -163,6 +171,10 @@ function renderView() {
     });
 
     currentMount.mount(viewHost);
+
+    /* ✅ ИСПРАВЛЕНО: панель заметок редактора стартует свёрнутой.
+       Скрипт занимает всю ширину, панель выезжает слева по кнопке в editor.js. */
+    autoCloseEditorSidebar(viewHost);
 }
 
 /* ---- Global events ---- */
@@ -179,7 +191,6 @@ document.addEventListener('keydown', e => {
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); store.setUI({ focus: !store.state.ui.focus }); return; }
     if (mod && e.key.toLowerCase() === 'h') {
         e.preventDefault();
-        // Открываем редактор и фокус на поиск
         location.hash = '#/editor';
         toast('Поиск в редакторе: Ctrl+F браузера', 'warn');
         return;
@@ -189,13 +200,11 @@ document.addEventListener('keydown', e => {
         const idx = THEMES.findIndex(t => t[0] === store.state.ui.theme);
         const next = THEMES[(idx + 1) % THEMES.length][0];
         store.setUI({ theme: next });
-        const sel = document.querySelector('.topbar select');
         const selAll = document.querySelectorAll('.topbar select');
         for (const s of selAll) if (s.querySelector(`option[value="${next}"]`)) s.value = next;
         return;
     }
     if (mod && !e.shiftKey && e.key >= '1' && e.key <= '7') {
-        // Вставки — только если открыт редактор
         if (currentRoute() !== 'editor') return;
         // Пропустим — редактор слушает сам через textarea
     }
@@ -235,11 +244,9 @@ function boot() {
     buildStatusbar();
     document.body.classList.toggle('focus-mode', !!store.state.ui.focus);
 
-    // Начальный экран
     if (!location.hash) location.hash = '#/editor';
     renderView();
 
-    // Ежедневный автоснимок (один раз в день)
     const today = todayKey();
     const flagKey = 'sp.lastAutoSnapshot';
     if (localStorage.getItem(flagKey) !== today) {
@@ -248,7 +255,7 @@ function boot() {
         localStorage.setItem(flagKey, today);
     }
 
-    console.log('%cСценариум', 'font-size:20px;font-weight:bold;color:#8A6CD4', '— среда сценариста');
+    console.log('%cСторифилиум', 'font-size:20px;font-weight:bold;color:#8A6CD4', '— среда сценариста');
     console.log('Ctrl+K — палитра команд');
     console.log('Горячие клавиши: Ctrl+S, Ctrl+F, Ctrl+K, Ctrl+T');
 }
