@@ -21,6 +21,20 @@ const VIEWS = [
     ['versions', '🕘', 'Ревизии']
 ];
 
+function waitForElement(id, callback, timeout = 2000) {
+    const deadline = performance.now() + timeout;
+    function check() {
+        const node = document.getElementById(id);
+        if (node) return callback(node);
+        if (performance.now() >= deadline) {
+            toast('Не удалось открыть сцену', 'warn');
+            return;
+        }
+        requestAnimationFrame(check);
+    }
+    requestAnimationFrame(check);
+}
+
 function getCommands() {
     const cmds = [];
     for (const [id, ico, label] of VIEWS) {
@@ -77,9 +91,7 @@ function getCommands() {
             label: `Сцена ${s.num}: ${s.location}${s.tod ? ' — ' + s.tod : ''}`,
             run: () => {
                 location.hash = '#/editor';
-                setTimeout(() => {
-                    const ta = document.getElementById('scriptInput');
-                    if (!ta) return;
+                waitForElement('scriptInput', ta => {
                     const lines = (store.state.project.content || '').split('\n');
                     let pos = 0;
                     for (let i = 0; i < s.lineIndex; i++) pos += lines[i].length + 1;
@@ -87,7 +99,7 @@ function getCommands() {
                     ta.setSelectionRange(pos, pos);
                     const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
                     ta.scrollTop = s.lineIndex * lh - 120;
-                }, 80);
+                });
             }
         });
     }
@@ -150,7 +162,7 @@ export function openPalette() {
     });
 
     input.addEventListener('keydown', e => {
-        if (e.key === 'Escape') return close();
+        if (e.key === 'Escape') { e.stopPropagation(); return close(); }
         if (e.key === 'ArrowDown') { e.preventDefault(); selected = Math.min(filtered.length - 1, selected + 1); renderList(); }
         if (e.key === 'ArrowUp') { e.preventDefault(); selected = Math.max(0, selected - 1); renderList(); }
         if (e.key === 'Enter') { e.preventDefault(); if (filtered[selected]) run(filtered[selected]); }
