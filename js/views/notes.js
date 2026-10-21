@@ -5,6 +5,8 @@ import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '.
 let _unsubs = [];
 
 export function mount(host) {
+    /* ✅ ИСПРАВЛЕНО: снимаем старые подписки, если mount вызван повторно */
+    unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
 
@@ -14,8 +16,8 @@ export function mount(host) {
             el('div', { class: 'sub', text: 'Комментарии к тексту и свободные записи' })
         ]),
         el('div', { class: 'spacer' }),
-        el('button', { class: 'btn btn-secondary btn-sm', text: '📌 Из выделения', onclick: addFromSelection }),
-        el('button', { class: 'btn btn-primary btn-sm', text: '➕ Свободная заметка', onclick: () => editNote(null) })
+        el('button', { class: 'btn btn-secondary btn-sm', text: 'Из выделения', onclick: addFromSelection }),
+        el('button', { class: 'btn btn-primary btn-sm', text: 'Свободная заметка', onclick: () => editNote(null) })
     ]);
 
     const body = el('div', { class: 'view-body', id: 'notesBody' });
@@ -29,11 +31,12 @@ export function mount(host) {
 export function unmount() { _unsubs.forEach(u => u && u()); _unsubs = []; }
 
 function render(root) {
+    if (!root) return;                       // ✅ защита
     root.innerHTML = '';
     const notes = store.state.project.notes || [];
     if (!notes.length) {
         root.appendChild(el('div', { class: 'empty-state' }, [
-            el('div', { class: 'es-ico', text: '🗒' }),
+            el('div', { class: 'es-ico', text: '' }),
             el('div', { class: 'es-title', text: 'Заметок нет' }),
             el('div', { class: 'es-hint', text: 'Выделите фрагмент в редакторе и нажмите «Из выделения» — или создайте свободную заметку.' })
         ]));
@@ -45,11 +48,11 @@ function render(root) {
             node.appendChild(el('div', { class: 'note-anchor', text: '«' + n.anchor.text.slice(0, 100) + '»' }));
         }
         node.appendChild(el('div', { class: 'note-text', text: n.text }));
-        const meta = el('div', { style: 'font-size:11px;color:var(--text-light);' ,
+        const meta = el('div', { style: 'font-size:11px;color:var(--text-light);',
             text: new Date(n.createdAt).toLocaleString('ru-RU') });
         node.appendChild(meta);
         const actions = el('div', { class: 'note-actions' }, [
-            el('button', { class: 'btn btn-outline btn-sm', text: n.resolved ? '↺ Открыть' : '✓ Решить', onclick: () => {
+            el('button', { class: 'btn btn-outline btn-sm', text: n.resolved ? 'Открыть' : 'Решить', onclick: () => {
                 n.resolved = !n.resolved;
                 store.saveProject();
                 render(root);
@@ -61,7 +64,11 @@ function render(root) {
                     const ta = document.getElementById('scriptInput');
                     if (!ta) return;
                     ta.focus();
-                    ta.setSelectionRange(n.anchor.start, n.anchor.end);
+                    /* ✅ ИСПРАВЛЕНО: клампим позиции, чтобы не упасть после правок текста */
+                    const max = ta.value.length;
+                    const start = Math.max(0, Math.min(n.anchor.start, max));
+                    const end   = Math.max(start, Math.min(n.anchor.end, max));
+                    ta.setSelectionRange(start, end);
                 }, 80);
             }}),
             el('button', { class: 'btn btn-outline btn-sm', text: '✎ Изменить', onclick: () => editNote(n, () => render(root)) }),
@@ -84,7 +91,6 @@ function addFromSelection() {
     if (ta.selectionStart === ta.selectionEnd) { toast('Выделите фрагмент в редакторе', 'warn'); return; }
     const start = ta.selectionStart, end = ta.selectionEnd;
     const text = ta.value.slice(start, end);
-    // Спросим текст заметки
     const input = el('textarea', { class: 'textarea', rows: 3, placeholder: 'Что отметить в этом фрагменте' });
     const wrap = el('div', {}, [
         el('div', { style: 'font-size:12px;color:var(--text-secondary);margin-bottom:6px;',
@@ -108,7 +114,8 @@ function addFromSelection() {
                 });
                 store.saveProject();
                 toast('Заметка добавлена', 'ok');
-                mount(document.getElementById('view'));
+                /* ✅ ИСПРАВЛЕНО: перерисовываем только список, без повторного mount() */
+                render(document.getElementById('notesBody'));
             }}
         ]
     });
@@ -130,7 +137,8 @@ function editNote(existing, cb) {
                 n.text = t;
                 if (isNew) store.state.project.notes.unshift(n);
                 store.saveProject();
-                cb ? cb() : mount(document.getElementById('view'));
+                /* ✅ ИСПРАВЛЕНО: то же — вместо mount() используем render() */
+                cb ? cb() : render(document.getElementById('notesBody'));
             }}
         ]
     });
