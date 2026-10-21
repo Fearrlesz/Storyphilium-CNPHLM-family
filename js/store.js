@@ -4,6 +4,7 @@ const LS_CURRENT  = 'sp.current';        // активный проект
 const LS_PROJECT  = n => `sp.project.${n}`;
 const LS_UI       = 'sp.ui';
 const LS_DISCIPLINE = 'sp.discipline';
+const PROJECT_SCHEMA_VERSION = 1;
 
 function localDateKey() {
     const date = new Date();
@@ -13,9 +14,18 @@ function localDateKey() {
 function readJSON(key, fallback) {
     try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch { return fallback; }
 }
-function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.error('LS write fail', key, e); } }
+function writeJSON(key, value) {
+    try {
+        localStorage.setItem(key, JSON.stringify(value));
+        return { ok: true };
+    } catch (error) {
+        console.error('LS write fail', key, error);
+        return { ok: false, error };
+    }
+}
 
 const DEFAULT_PROJECT = () => ({
+    schemaVersion: PROJECT_SCHEMA_VERSION,
     name: 'default',
     content: `НАР. КВАРТИРА ИВАНА — ДЕНЬ
 
@@ -70,7 +80,9 @@ class Store {
                 pomodoro: { work: 25, break: 5, state: 'idle', endsAt: null, mode: 'work' },
                 sound: null
             }),
-            saveStatus: 'saved',  // saved | saving | dirty
+            saveStatus: 'saved',  // saved | dirty | saving | error
+            saveError: null,
+            projectLoadError: null,
             sessionStart: Date.now(),
             sessionWords: 0
         };
@@ -93,7 +105,10 @@ class Store {
     /* -------- projects -------- */
     _listProjects() {
         let list = readJSON(LS_PROJECTS, null);
-        if (!Array.isArray(list) || !list.length) { list = ['default']; writeJSON(LS_PROJECTS, list); }
+        if (!Array.isArray(list) || !list.length) {
+            list = ['default'];
+            this._handleWriteResult(writeJSON(LS_PROJECTS, list));
+        }
         return list;
     }
     listProjects() { return this._listProjects(); }
@@ -101,30 +116,63 @@ class Store {
     _ensureProject() {
         const names = this._listProjects();
         if (!names.includes(this.state.currentProject)) this.state.currentProject = names[0];
-        const data = readJSON(LS_PROJECT(this.state.currentProject), null);
+        let raw = null;
+        let data = null;
+        try {
+            raw = localStorage.getItem(LS_PROJECT(this.state.currentProject));
+            data = raw ? JSON.parse(raw) : null;
+        } catch (error) {
+            this.state.project = DEFAULT_PROJECT();
+            this.state.projectLoadError = { error, raw };
+            this._setSaveStatus('error', error);
+            return;
+        }
         const defaults = DEFAULT_PROJECT();
         this.state.project = data && typeof data === 'object' && !Array.isArray(data) ? data : defaults;
         this.state.project.name = this.state.currentProject;
+        const previousSchemaVersion = Number.isInteger(this.state.project.schemaVersion)
+            ? this.state.project.schemaVersion
+            : 0;
+        if (previousSchemaVersion > PROJECT_SCHEMA_VERSION) {
+            const error = new Error(`Unsupported project schema version: ${previousSchemaVersion}`);
+            this.state.projectLoadError = { error, raw };
+            this._setSaveStatus('error', error);
+            return;
+        }
         // Миграция: гарантируем наличие полей.
         const p = this.state.project;
-        p.characters = Array.isArray(p.characters) ? p.characters : [];
-        p.beats = Array.isArray(p.beats) ? p.beats : [];
-        p.notes = Array.isArray(p.notes) ? p.notes : [];
-        p.versions = Array.isArray(p.versions) ? p.versions : [];
-        p.sessions = Array.isArray(p.sessions) ? p.sessions : [];
-        p.cards = typeof p.cards === 'object' && p.cards !== null && !Array.isArray(p.cards) ? p.cards : {};
-        p.dailyProgress = typeof p.dailyProgress === 'object' && p.dailyProgress !== null && !Array.isArray(p.dailyProgress) ? p.dailyProgress : {};
-        p.meta = typeof p.meta === 'object' && p.meta !== null ? Object.assign(defaults.meta, p.meta) : defaults.meta;
-        p.settings = p.settings || {};
+        Object.assign(p, {
+            content: typeof p.content === 'string' ? p.content : defaults.content,
+            characters: Array.isArray(p.characters) ? p.characters : [],
+            beats: Array.isArray(p.beats) ? p.beats : [],
+            notes: Array.isArray(p.notes) ? p.notes : [],
+            versions: Array.isArray(p.versions) ? p.versions : [],
+            sessions: Array.isArray(p.sessions) ? p.sessions : [],
+            cards: typeof p.cards === 'object' && p.cards !== null && !Array.isArray(p.cards) ? p.cards : {},
+            dailyProgress: typeof p.dailyProgress === 'object' && p.dailyProgress !== null && !Array.isArray(p.dailyProgress) ? p.dailyProgress : {},
+            meta: typeof p.meta === 'object' && p.meta !== null ? Object.assign(defaults.meta, p.meta) : defaults.meta,
+            settings: p.settings && typeof p.settings === 'object' ? p.settings : {},
+            schemaVersion: PROJECT_SCHEMA_VERSION
+        });
+        this.state.projectLoadError = null;
+        if (previousSchemaVersion < PROJECT_SCHEMA_VERSION && raw) this.saveProject();
+        else this._setSaveStatus('saved');
     }
 
     loadProject(name) {
-        this.saveProject();
+        const saved = this.state.projectLoadError ? { ok: true } : this.saveProject();
+        if (!saved.ok) return false;
+        try {
+            localStorage.setItem(LS_CURRENT, name);
+        } catch (error) {
+            this.emit('storage:error', error);
+            return false;
+        }
         this.state.currentProject = name;
-        localStorage.setItem(LS_CURRENT, name);
         this._ensureProject();
         this.emit('project:changed', name);
         this.emit('change');
+        return true;
     }
 
     createProject(name, template = null) {
@@ -132,25 +180,74 @@ class Store {
         if (names.includes(name)) return false;
         names.push(name);
         names.sort();
-        writeJSON(LS_PROJECTS, names);
         const p = template ? { ...DEFAULT_PROJECT(), ...template, name } : DEFAULT_PROJECT();
         p.name = name;
-        writeJSON(LS_PROJECT(name), p);
+        const projectWrite = this._handleWriteResult(writeJSON(LS_PROJECT(name), p));
+        if (!projectWrite.ok) return false;
+        const listWrite = this._handleWriteResult(writeJSON(LS_PROJECTS, names));
+        if (!listWrite.ok) {
+            try { localStorage.removeItem(LS_PROJECT(name)); } catch {}
+            return false;
+        }
         return true;
     }
 
     deleteProject(name) {
         if (name === 'default') return false;
-        const names = this._listProjects().filter(n => n !== name);
-        writeJSON(LS_PROJECTS, names);
-        localStorage.removeItem(LS_PROJECT(name));
-        if (this.state.currentProject === name) this.loadProject(names[0] || 'default');
+        const currentNames = this._listProjects();
+        const names = currentNames.filter(n => n !== name);
+        if (names.length === currentNames.length) return false;
+        if (this.state.currentProject === name && !this.loadProject(names[0] || 'default')) return false;
+
+        const listWrite = this._handleWriteResult(writeJSON(LS_PROJECTS, names));
+        if (!listWrite.ok) {
+            if (this.state.currentProject !== name) this.loadProject(name);
+            return false;
+        }
+        try {
+            localStorage.removeItem(LS_PROJECT(name));
+        } catch (error) {
+            this._setSaveStatus('error', error);
+            return false;
+        }
         return true;
     }
 
     saveProject() {
-        if (!this.state.project) return;
-        writeJSON(LS_PROJECT(this.state.currentProject), this.state.project);
+        if (!this.state.project) return { ok: false, error: new Error('No project is loaded') };
+        if (this.state.projectLoadError) {
+            const result = { ok: false, error: this.state.projectLoadError.error };
+            this._setSaveStatus('error', result.error);
+            return result;
+        }
+        this._setSaveStatus('saving');
+        return this._handleWriteResult(
+            writeJSON(LS_PROJECT(this.state.currentProject), this.state.project),
+            { project: true }
+        );
+    }
+
+    _handleWriteResult(result, { project = false } = {}) {
+        if (project) this._setSaveStatus(result.ok ? 'saved' : 'error', result.error || null);
+        else if (!result.ok) this.emit('storage:error', result.error);
+        return result;
+    }
+
+    _setSaveStatus(status, error = null) {
+        this.state.saveStatus = status;
+        this.state.saveError = error;
+        this.emit('save:status', status);
+    }
+
+    createBackup() {
+        return {
+            format: 'storyphilium-backup',
+            schemaVersion: PROJECT_SCHEMA_VERSION,
+            exportedAt: new Date().toISOString(),
+            currentProject: this.state.currentProject,
+            project: this.state.project,
+            corruptProjectData: this.state.projectLoadError?.raw ?? null
+        };
     }
 
     /* -------- content -------- */
@@ -176,24 +273,21 @@ class Store {
     /* -------- UI prefs -------- */
     setUI(patch) {
         Object.assign(this.state.ui, patch);
-        writeJSON(LS_UI, this.state.ui);
+        this._handleWriteResult(writeJSON(LS_UI, this.state.ui));
         this.emit('ui:changed', patch);
     }
     setDiscipline(patch) {
         Object.assign(this.state.discipline, patch);
-        writeJSON(LS_DISCIPLINE, this.state.discipline);
+        this._handleWriteResult(writeJSON(LS_DISCIPLINE, this.state.discipline));
         this.emit('discipline:changed');
     }
 
     /* -------- autosave -------- */
     _scheduleSave() {
-        this.state.saveStatus = 'saving';
-        this.emit('save:status', 'saving');
+        this._setSaveStatus('dirty');
         clearTimeout(this._t);
         this._t = setTimeout(() => {
             this.saveProject();
-            this.state.saveStatus = 'saved';
-            this.emit('save:status', 'saved');
         }, 700);
     }
 

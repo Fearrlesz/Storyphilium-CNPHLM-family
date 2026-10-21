@@ -83,8 +83,11 @@ function importFromText() {
         });
         added++;
     }
-    store.saveProject();
-    toast(added ? `Добавлено ${added} персонажей` : 'Все персонажи уже заведены');
+    if (store.saveProject().ok) {
+        toast(added ? `Добавлено ${added} персонажей` : 'Все персонажи уже заведены');
+    } else {
+        toast('Не удалось сохранить изменения. Экспортируйте резервную копию.', 'err');
+    }
     mount(document.getElementById('view'));
 }
 
@@ -131,7 +134,10 @@ function editChar(existing) {
         c.name = name;
         for (const k in inputs) if (k !== 'name') c[k] = inputs[k].value.trim();
         if (isNew) store.state.project.characters.push(c);
-        store.saveProject();
+        if (!store.saveProject().ok) {
+            toast('Не удалось сохранить. Экспортируйте резервную копию.', 'err');
+            return false;
+        }
         mount(document.getElementById('view'));
         toast(isNew ? 'Персонаж добавлен' : 'Сохранено', 'ok');
     }});

@@ -56,15 +56,15 @@ function getCommands() {
     }
     cmds.push({ id: 'snapshot', ico: '💾', label: 'Сохранить ревизию', run: () => {
         store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
-        toast('Снимок сохранён', 'ok');
+        if (store.state.saveStatus === 'saved') toast('Снимок сохранён', 'ok');
+        else toast('Не удалось сохранить ревизию. Экспортируйте резервную копию.', 'err');
     }});
     cmds.push({ id: 'typography', ico: '✨', label: 'Исправить русскую типографику', run: () => {
         import('./features.js').then(({ fixRussianTypography }) => {
             const fixed = fixRussianTypography(store.state.project.content);
             if (fixed !== store.state.project.content) {
                 store.setContent(fixed);
-                store.saveProject();
-                toast('Типографика исправлена', 'ok');
+                if (store.saveProject().ok) toast('Типографика исправлена', 'ok');
             } else toast('Нечего исправлять');
         });
     }});
@@ -79,8 +79,7 @@ function getCommands() {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'h', ctrlKey: true }));
     }});
     cmds.push({ id: 'save', ico: '💾', label: 'Сохранить сейчас', run: () => {
-        store.saveProject();
-        toast('Сохранено', 'ok');
+        if (store.saveProject().ok) toast('Сохранено', 'ok');
     }});
 
     // Сцены
