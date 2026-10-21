@@ -29,7 +29,7 @@
 }
 .editor-toolbar .tbtn {
     background: transparent; border: none; padding: 6px 10px;
-    border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 500;
+    border-radius: var(--writer-control-radius); cursor: pointer; font-size: 12px; font-weight: 500;
     color: var(--text-secondary);
     min-height: 30px;
     transition:
@@ -37,17 +37,17 @@
         color var(--transition);
 }
 .editor-toolbar .tbtn:hover { background: var(--accent-light); color: var(--text-primary); }
-.editor-toolbar .tbtn.is-active { background: var(--accent); color: var(--accent-contrast); }
+.editor-toolbar .tbtn.is-active { background: var(--writer-accent); color: var(--accent-contrast); }
 .editor-toolbar .spacer { flex: 1; }
 
 .script-area {
     flex: 1; width: 100%;
     padding: clamp(1.4rem, 4vw, 2rem) clamp(1.2rem, 5vw, 3rem);
-    font-family: var(--script-font);
-    font-size: clamp(12pt, 1.6vw, 13pt);
-    line-height: 1.85;
-    color: var(--text-primary);
-    background: var(--bg-input);
+    font-family: var(--writer-font);
+    font-size: 12pt;
+    line-height: 1.6;
+    color: var(--writer-ink);
+    background: var(--writer-paper);
     border: none;
     outline: none;
     resize: none;
@@ -83,7 +83,7 @@
     flex-shrink: 0;
     overflow: hidden;
     z-index: var(--z-sidebar);
-    box-shadow: 8px 0 24px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--writer-shadow);
     transform: translateX(0);
     opacity: 1;
     visibility: visible;
