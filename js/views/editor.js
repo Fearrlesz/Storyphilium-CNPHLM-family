@@ -6,15 +6,233 @@ import { fixRussianTypography, pomodoro } from '../features.js';
 
 let ta = null;
 let sidebar = null;
+let sidebarToggleBtn = null;
+let typeIndicator = null;
 let currentSideTab = 'scenes';
 let _unsubs = [];
+
+/* ============================================================
+   ПРОФЕССИОНАЛЬНОЕ ФОРМАТИРОВАНИЕ (Final Draft style)
+   - Без ремарки и перехода: пользователь определяет их сам,
+     печатая в строке действия как обычный текст.
+   ============================================================ */
+
+const LINE_INDENT = {
+    scene: 0,
+    action: 0,
+    character: 34,   // визуальный центр кадра
+    dialogue: 24
+};
+
+const TYPE_CYCLE = ['action', 'character', 'dialogue', 'scene'];
+const TYPE_LABEL = {
+    action: 'Действие',
+    character: 'Персонаж',
+    dialogue: 'Диалог',
+    scene: 'Сцена',
+    empty: '—'
+};
+
+function lineBounds(value, pos) {
+    const lineStart = value.lastIndexOf('\n', Math.max(0, pos - 1)) + 1;
+    let lineEnd = value.indexOf('\n', pos);
+    if (lineEnd === -1) lineEnd = value.length;
+    return { lineStart, lineEnd, line: value.slice(lineStart, lineEnd) };
+}
+
+function isSceneLine(trimmed) {
+    return /^(НАР|ИНТ|ЭКСТ)[\.\s]/i.test(trimmed);
+}
+
+function looksLikeCharacter(trimmed) {
+    if (!trimmed || trimmed.length > 40) return false;
+    if (/[.!?…,;:]/.test(trimmed)) return false;
+    if (trimmed.startsWith('(')) return false;
+    // всё капсом
+    if (/^[А-ЯЁA-Z0-9\s\.\-]+$/.test(trimmed) && /[А-ЯЁA-Z]/.test(trimmed)) return true;
+    const words = trimmed.split(/\s+/);
+    // одно слово
+    if (words.length === 1 && /^[А-ЯЁа-яёA-Za-z\-]+$/.test(trimmed)) return true;
+    // 2–3 слова, каждое с большой буквы (Иван Петров, Мария Ивановна)
+    if (words.length >= 2 && words.length <= 3 && words.every(w => /^[А-ЯЁA-Z]/.test(w))) return true;
+    return false;
+}
+
+function prevNonEmptyType(value, lineStart) {
+    let end = lineStart - 1;
+    while (end >= 0) {
+        const start = value.lastIndexOf('\n', end - 1) + 1;
+        const line = value.slice(start, end).trim();
+        if (line) {
+            if (isSceneLine(line)) return 'scene';
+            const indent = value.slice(start, end).length - value.slice(start, end).trimStart().length;
+            if (indent >= LINE_INDENT.character - 3) return 'character';
+            if (indent >= LINE_INDENT.dialogue - 3) return 'dialogue';
+            return 'action';
+        }
+        end = start - 1;
+    }
+    return null;
+}
+
+/* Тип текущей строки — по отступу, с фолбэком на контент */
+function detectLineType(rawLine, prevType) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) return 'empty';
+    if (isSceneLine(trimmed)) return 'scene';
+    const indent = rawLine.length - rawLine.trimStart().length;
+    if (indent >= LINE_INDENT.character - 3) return 'character';
+    if (indent >= LINE_INDENT.dialogue - 3) return 'dialogue';
+    // без отступа — смотрим на контент и контекст
+    if (looksLikeCharacter(trimmed) &&
+        (prevType === 'scene' || prevType === 'action' || !prevType || prevType === 'empty')) {
+        return 'character';
+    }
+    if (prevType === 'character' || prevType === 'dialogue') return 'dialogue';
+    return 'action';
+}
+
+function currentLineType() {
+    if (!ta) return 'action';
+    const { lineStart, line } = lineBounds(ta.value, ta.selectionEnd);
+    const prevType = prevNonEmptyType(ta.value, lineStart);
+    const t = detectLineType(line, prevType);
+    return t === 'empty' ? 'action' : t;
+}
+
+function formatLineText(trimmed, type) {
+    const pad = ' '.repeat(LINE_INDENT[type] || 0);
+    if (type === 'scene' || type === 'character') return pad + trimmed.toUpperCase();
+    return pad + trimmed;
+}
+
+/* ✅ Применить тип к текущей строке. Если строка пустая — просто ставим
+   отступ нужного типа и курсор в конец отступа (= позиция элемента). */
+function applyLineType(newType) {
+    if (!ta) return;
+    const value = ta.value;
+    const pos = ta.selectionEnd;
+    const { lineStart, lineEnd, line } = lineBounds(value, pos);
+    const trimmed = line.trim();
+    const oldIndent = line.length - line.trimStart().length;
+
+    if (!trimmed) {
+        const pad = ' '.repeat(LINE_INDENT[newType] || 0);
+        ta.value = value.slice(0, lineStart) + pad + value.slice(lineEnd);
+        const newPos = lineStart + pad.length;
+        ta.setSelectionRange(newPos, newPos);
+        store.setContent(ta.value);
+        updateSidebar(); updateStats(); updateTypeIndicator();
+        return;
+    }
+
+    const offsetInTrimmed = Math.max(0, Math.min(pos - lineStart - oldIndent, trimmed.length));
+    let content = trimmed;
+    if (newType === 'scene' || newType === 'character') content = content.toUpperCase();
+    const pad = ' '.repeat(LINE_INDENT[newType] || 0);
+    const formatted = pad + content;
+
+    ta.value = value.slice(0, lineStart) + formatted + value.slice(lineEnd);
+    const newPos = lineStart + pad.length + offsetInTrimmed;
+    ta.setSelectionRange(newPos, newPos);
+    store.setContent(ta.value);
+    updateSidebar(); updateStats(); updateTypeIndicator();
+}
+
+function cycleLineType(reverse = false) {
+    const currentType = currentLineType();
+    let idx = TYPE_CYCLE.indexOf(currentType);
+    if (idx === -1) idx = 0;
+    idx = (idx + (reverse ? -1 : 1) + TYPE_CYCLE.length) % TYPE_CYCLE.length;
+    applyLineType(TYPE_CYCLE[idx]);
+}
+
+function handleSmartEnter(e) {
+    const value = ta.value;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    if (start !== end) return;
+
+    const { lineStart, lineEnd, line } = lineBounds(value, start);
+    const trimmed = line.trim();
+    const oldIndent = line.length - line.trimStart().length;
+    const trimmedEndAbs = lineStart + oldIndent + trimmed.length;
+    const atEnd = start >= trimmedEndAbs;
+
+    if (trimmed && !atEnd) return; // Enter в середине — пусть браузер
+
+    e.preventDefault();
+
+    let currentValue = value;
+    let cutPos = start;
+    let insert;
+
+    if (!trimmed) {
+        // Пустая (возможно, с отступом) строка → выходим в действие
+        currentValue = value.slice(0, lineStart) + value.slice(lineEnd);
+        cutPos = lineStart;
+        insert = '\n';
+    } else {
+        const prevType = prevNonEmptyType(value, lineStart);
+        let curType = detectLineType(line, prevType);
+        if (curType === 'empty') curType = 'action';
+
+        // Форматируем текущую строку по её типу
+        const formatted = formatLineText(trimmed, curType);
+        if (formatted !== line) {
+            currentValue = value.slice(0, lineStart) + formatted + value.slice(lineEnd);
+            cutPos = lineStart + formatted.length;
+        }
+
+        // Что вставлять на следующей строке
+        if (curType === 'scene') {
+            insert = '\n\n'; // пустая + действие
+        } else if (curType === 'character' || curType === 'dialogue') {
+            insert = '\n' + ' '.repeat(LINE_INDENT.dialogue);
+        } else {
+            insert = '\n';
+        }
+    }
+
+    ta.value = currentValue.slice(0, cutPos) + insert + currentValue.slice(cutPos);
+    const newPos = cutPos + insert.length;
+    ta.setSelectionRange(newPos, newPos);
+    store.setContent(ta.value);
+    updateSidebar(); updateStats(); updateTypeIndicator();
+}
+
+function updateTypeIndicator() {
+    if (!typeIndicator || !ta) return;
+    const type = currentLineType();
+    typeIndicator.textContent = TYPE_LABEL[type] || '—';
+    typeIndicator.dataset.type = type;
+}
+
+function formatWholeDocument() {
+    if (!ta) return;
+    const lines = ta.value.split('\n');
+    const result = [];
+    let prevType = null;
+    for (const rawLine of lines) {
+        const trimmed = rawLine.trim();
+        if (!trimmed) { result.push(''); continue; }
+        const type = detectLineType(rawLine, prevType);
+        result.push(formatLineText(trimmed, type === 'empty' ? 'action' : type));
+        prevType = type === 'empty' ? prevType : type;
+    }
+    ta.value = result.join('\n');
+    store.setContent(ta.value);
+    updateSidebar(); updateStats(); updateTypeIndicator();
+    toast('Текст отформатирован', 'ok');
+}
+
+/* ============================================================ */
 
 export function mount(host) {
     host.innerHTML = '';
     const { ui, project } = store.state;
 
     const view = el('div', { class: 'view editor-shell' });
-
     const main = el('div', { class: 'editor-main' });
 
     /* ---- Toolbar ---- */
@@ -22,37 +240,45 @@ export function mount(host) {
     const insertsGroup = el('div', { class: 'group' }, [
         el('span', { class: 'group-label', text: 'Вставка' }),
         mkInsert('НАР'), mkInsert('ИНТ'), mkInsert('ЭКСТ'),
-        mkInsert('ПЕРС'), mkInsert('ДИАЛ'), mkInsert('РЕМ'),
-        mkInsert('ПАУЗА'), mkInsert('ЗАТЕМНЕНИЕ'), mkInsert('ТИТР')
+        mkInsert('ПЕРС'), mkInsert('ДИАЛ'), mkInsert('ТИТР')
     ]);
     const actionsGroup = el('div', { class: 'group' }, [
         el('button', { class: 'tbtn', title: 'Исправить типографику', text: '✨ Типографика', onclick: () => {
             const fixed = fixRussianTypography(ta.value);
             if (fixed !== ta.value) {
-                ta.value = fixed;
-                store.setContent(fixed);
+                ta.value = fixed; store.setContent(fixed);
                 toast('Типографика исправлена', 'ok');
             } else toast('Нечего исправлять');
         }}),
+        el('button', { class: 'tbtn', title: 'Автоформатировать весь текст', text: '📐 Формат', onclick: formatWholeDocument }),
         el('button', { class: 'tbtn', title: 'Сохранить ревизию', text: '💾 Снимок', onclick: () => {
             store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
             toast('Снимок сохранён', 'ok');
         }})
     ]);
     const spacer = el('div', { class: 'spacer' });
-    const sidebarToggle = el('button', {
-        class: 'tbtn', title: 'Панель навигации',
+
+    typeIndicator = el('button', {
+        class: 'type-indicator',
+        title: 'Текущий элемент · клик — сменить · Tab / Shift+Tab',
+        text: 'Действие',
+        onclick: () => cycleLineType(false)
+    });
+
+    sidebarToggleBtn = el('button', {
+        class: 'tbtn' + (ui.sidebarOpen ? ' is-active' : ''),
+        title: 'Панель навигации',
         text: '📋', onclick: toggleSidebar
     });
 
-    toolbar.append(insertsGroup, actionsGroup, spacer, sidebarToggle);
+    toolbar.append(insertsGroup, actionsGroup, spacer, typeIndicator, sidebarToggleBtn);
     main.appendChild(toolbar);
 
     /* ---- Textarea ---- */
     ta = el('textarea', {
         id: 'scriptInput', class: 'script-area',
         spellcheck: 'true',
-        placeholder: 'Начните писать сценарий…\nНАР. КВАРТИРА — ДЕНЬ — …'
+        placeholder: 'Начните писать сценарий…\nНАР. КВАРТИРА — ДЕНЬ\n\nДействие…'
     });
     ta.value = project.content || '';
     main.appendChild(ta);
@@ -67,26 +293,38 @@ export function mount(host) {
     /* ---- Wire up ---- */
     const onInput = debounce(() => {
         store.setContent(ta.value);
-        updateSidebar();
-        updateStats();
+        updateSidebar(); updateStats(); updateTypeIndicator();
     }, 250);
     ta.addEventListener('input', onInput);
-    ta.addEventListener('blur', () => store.saveProject());
 
+    ta.addEventListener('blur', () => {
+        if (store.state.project.content !== ta.value) store.setContent(ta.value);
+        store.saveProject();
+    });
+
+    /* Профессиональное поведение Enter / Tab */
     ta.addEventListener('keydown', e => {
-        // Tab в textarea вставляет отступ
         if (e.key === 'Tab') {
             e.preventDefault();
-            const start = ta.selectionStart, end = ta.selectionEnd;
-            ta.value = ta.value.slice(0, start) + '    ' + ta.value.slice(end);
-            ta.setSelectionRange(start + 4, start + 4);
+            cycleLineType(e.shiftKey);
+        } else if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            handleSmartEnter(e);
+        } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+            // Ctrl/Cmd+Enter — принудительный разрыв без форматирования
+            e.preventDefault();
+            const s = ta.selectionStart;
+            ta.value = ta.value.slice(0, s) + '\n' + ta.value.slice(ta.selectionEnd);
+            ta.setSelectionRange(s + 1, s + 1);
             store.setContent(ta.value);
+            updateTypeIndicator();
         }
     });
 
+    ['click', 'keyup', 'select'].forEach(ev => ta.addEventListener(ev, updateTypeIndicator));
+
     _unsubs.push(store.on('project:changed', () => {
         ta.value = store.state.project.content || '';
-        updateSidebar(); updateStats();
+        updateSidebar(); updateStats(); updateTypeIndicator();
     }));
     _unsubs.push(store.on('content:changed', () => {
         if (document.activeElement !== ta) ta.value = store.state.project.content || '';
@@ -96,14 +334,16 @@ export function mount(host) {
             document.body.classList.toggle('focus-mode', p.focus);
             ensureExitFocusBtn();
         }
+        if (p.sidebarOpen !== undefined && sidebarToggleBtn && sidebar) {
+            sidebar.classList.toggle('closed', !p.sidebarOpen);
+            sidebarToggleBtn.classList.toggle('is-active', p.sidebarOpen);
+        }
     }));
 
-    // Focus-mode
     document.body.classList.toggle('focus-mode', !!ui.focus);
     ensureExitFocusBtn();
 
-    updateSidebar();
-    updateStats();
+    updateSidebar(); updateStats(); updateTypeIndicator();
 
     function mkInsert(type) {
         return el('button', { class: 'tbtn', text: type, onclick: () => insertElement(type) });
@@ -114,6 +354,9 @@ export function unmount() {
     _unsubs.forEach(u => u && u());
     _unsubs = [];
     document.body.classList.remove('focus-mode');
+    const exitBtn = document.getElementById('exitFocusBtn');
+    if (exitBtn) exitBtn.remove();
+    ta = null; sidebar = null; sidebarToggleBtn = null; typeIndicator = null;
 }
 
 function ensureExitFocusBtn() {
@@ -130,42 +373,45 @@ function ensureExitFocusBtn() {
 }
 
 /* ============ Вставка ============ */
-const INSERTS = {
-    'НАР': () => ({ text: 'НАР.  — ДЕНЬ\n\n', cursor: 5 }),
-    'ИНТ': () => ({ text: 'ИНТ.  — ДЕНЬ\n\n', cursor: 5 }),
-    'ЭКСТ': () => ({ text: 'ЭКСТ.  — ДЕНЬ\n\n', cursor: 6 }),
-    'ПЕРС': () => ({ text: '\nПЕРСОНАЖ\n', cursor: 10 }),
-    'ДИАЛ': () => ({ text: '(ремарка)\nРеплика.\n\n', cursor: 10 }),
-    'РЕМ': () => ({ text: '(ремарка)\n', cursor: 9 }),
-    'ПАУЗА': () => ({ text: '\n(пауза)\n', cursor: 8 }),
-    'ЗАТЕМНЕНИЕ': () => ({ text: '\nЗАТЕМНЕНИЕ.\n\n', cursor: 13 }),
-    'ТИТР': () => ({ text: '\nТИТР: \n\n', cursor: 7 })
-};
-
+/* ✅ Плейсхолдеры убраны. Для персонажа/диалога курсор встаёт в правильную
+   позицию (визуальный центр / отступ диалога), без слов-заглушек. */
 function insertElement(type) {
     if (!ta) return;
-    const gen = INSERTS[type];
-    if (!gen) return;
-    const { text, cursor } = gen();
+    const value = ta.value;
     const start = ta.selectionStart;
     const end = ta.selectionEnd;
-    ta.value = ta.value.slice(0, start) + text + ta.value.slice(end);
+    const { lineStart, lineEnd, line } = lineBounds(value, start);
+    const lineEmpty = !line.trim();
+
+    let text = '';
+    let replaceFrom = lineEmpty ? lineStart : start;
+    let replaceTo   = lineEmpty ? lineEnd   : end;
+
+    switch (type) {
+        case 'НАР':  text = 'НАР. ';  break;
+        case 'ИНТ':  text = 'ИНТ. ';  break;
+        case 'ЭКСТ': text = 'ЭКСТ. '; break;
+        case 'ПЕРС': text = ' '.repeat(LINE_INDENT.character); break;
+        case 'ДИАЛ': text = ' '.repeat(LINE_INDENT.dialogue);  break;
+        case 'ТИТР': text = 'ТИТР: '; break;
+        default: return;
+    }
+
+    if (!lineEmpty) text = '\n' + text; // новая строка перед вставкой
+
+    ta.value = value.slice(0, replaceFrom) + text + value.slice(replaceTo);
     ta.focus();
-    ta.setSelectionRange(start + cursor, start + cursor);
+    const newPos = replaceFrom + text.length;
+    ta.setSelectionRange(newPos, newPos);
     store.setContent(ta.value);
-    updateSidebar();
-    updateStats();
+    updateSidebar(); updateStats(); updateTypeIndicator();
 }
 
 /* ============ Сайдбар ============ */
 function buildSidebar() {
     const side = el('aside', { class: 'editor-side', id: 'sidebar' });
     const tabs = el('div', { class: 'side-tabs' });
-    const tabsList = [
-        ['scenes', 'Сцены'],
-        ['characters', 'Персонажи'],
-        ['notes', 'Заметки']
-    ];
+    const tabsList = [['scenes', 'Сцены'], ['characters', 'Персонажи'], ['notes', 'Заметки']];
     for (const [id, label] of tabsList) {
         const b = el('button', {
             class: currentSideTab === id ? 'active' : '',
@@ -188,6 +434,7 @@ function toggleSidebar() {
     const open = !store.state.ui.sidebarOpen;
     store.setUI({ sidebarOpen: open });
     sidebar.classList.toggle('closed', !open);
+    if (sidebarToggleBtn) sidebarToggleBtn.classList.toggle('is-active', open);
 }
 
 function updateSidebar() {
@@ -229,6 +476,17 @@ function updateSidebar() {
             const item = el('div', { class: 'side-item' });
             item.innerHTML = `<b>${esc(n.text.slice(0, 40))}${n.text.length > 40 ? '…' : ''}</b>
                 <span class="desc">${n.resolved ? '✓ ' : ''}${new Date(n.createdAt).toLocaleDateString('ru-RU')}</span>`;
+            item.addEventListener('click', () => {
+                if (!n.anchor) return toast('Заметка без привязки к тексту', 'warn');
+                const max = ta.value.length;
+                const s = Math.max(0, Math.min(n.anchor.start, max));
+                const e = Math.max(s, Math.min(n.anchor.end, max));
+                ta.focus();
+                ta.setSelectionRange(s, e);
+                const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
+                const lineIndex = ta.value.slice(0, s).split('\n').length - 1;
+                ta.scrollTop = Math.max(0, lineIndex * lh - 100);
+            });
             body.appendChild(item);
         }
     }
@@ -247,7 +505,7 @@ function jumpToLine(lineIndex) {
     ta.scrollTop = Math.max(0, lineIndex * lh - 120);
 }
 
-/* ============ Статистика в статусбаре ============ */
+/* ============ Статистика ============ */
 function updateStats() {
     const text = store.state.project.content || '';
     const words = countWords(text);
@@ -265,4 +523,4 @@ function updateStats() {
         const node = document.getElementById(id);
         if (node) node.textContent = val;
     }
-  }
+}
