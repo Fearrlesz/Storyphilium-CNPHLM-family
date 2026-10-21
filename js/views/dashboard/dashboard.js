@@ -64,16 +64,18 @@ function render(root) {
 
     if (meta.deadline) {
         const d = new Date(meta.deadline);
-        const days = Math.ceil((d - Date.now()) / 86400000);
-        const pages = Math.max(1, Math.ceil(text.length / 1000));
-        const target = meta.targetPages || 110;
-        const remaining = Math.max(0, target - pages);
-        const perDay = days > 0 ? Math.ceil(remaining / days) : remaining;
-        grid.appendChild(metricCard(
-            '📅 Дедлайн',
-            days > 0 ? `${days} дн.` : (days === 0 ? 'сегодня' : 'просрочен'),
-            `осталось ${remaining} стр. · ~${perDay} стр./день`
-        ));
+        if (!isNaN(d.getTime())) {
+            const days = Math.ceil((d - Date.now()) / 86400000);
+            const pages = Math.max(1, Math.ceil(text.length / 1000));
+            const target = meta.targetPages || 110;
+            const remaining = Math.max(0, target - pages);
+            const perDay = days > 0 ? Math.ceil(remaining / days) : remaining;
+            grid.appendChild(metricCard(
+                '📅 Дедлайн',
+                days > 0 ? `${days} дн.` : (days === 0 ? 'сегодня' : 'просрочен'),
+                `осталось ${remaining} стр. · ~${perDay} стр./день`
+            ));
+        }
     }
 
     root.appendChild(grid);

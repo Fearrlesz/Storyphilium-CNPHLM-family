@@ -102,18 +102,19 @@ class Store {
         const names = this._listProjects();
         if (!names.includes(this.state.currentProject)) this.state.currentProject = names[0];
         const data = readJSON(LS_PROJECT(this.state.currentProject), null);
-        this.state.project = data || DEFAULT_PROJECT();
+        const defaults = DEFAULT_PROJECT();
+        this.state.project = data && typeof data === 'object' && !Array.isArray(data) ? data : defaults;
         this.state.project.name = this.state.currentProject;
         // Миграция: гарантируем наличие полей.
         const p = this.state.project;
-        p.meta = Object.assign(DEFAULT_PROJECT().meta, p.meta || {});
-        p.characters = p.characters || [];
-        p.beats = p.beats || [];
-        p.cards = p.cards || {};
-        p.notes = p.notes || [];
-        p.versions = p.versions || [];
-        p.sessions = p.sessions || [];
-        p.dailyProgress = p.dailyProgress || {};
+        p.characters = Array.isArray(p.characters) ? p.characters : [];
+        p.beats = Array.isArray(p.beats) ? p.beats : [];
+        p.notes = Array.isArray(p.notes) ? p.notes : [];
+        p.versions = Array.isArray(p.versions) ? p.versions : [];
+        p.sessions = Array.isArray(p.sessions) ? p.sessions : [];
+        p.cards = typeof p.cards === 'object' && p.cards !== null && !Array.isArray(p.cards) ? p.cards : {};
+        p.dailyProgress = typeof p.dailyProgress === 'object' && p.dailyProgress !== null && !Array.isArray(p.dailyProgress) ? p.dailyProgress : {};
+        p.meta = typeof p.meta === 'object' && p.meta !== null ? Object.assign(defaults.meta, p.meta) : defaults.meta;
         p.settings = p.settings || {};
     }
 
