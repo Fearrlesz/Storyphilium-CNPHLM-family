@@ -1,0 +1,58 @@
+/* ============ RESPONSIVE ============ */
+@media (max-width: 900px) {
+    .topbar { padding: 0 10px; gap: 8px; }
+    .topbar .brand .family { display: none; }
+    :root { --sidebar-width: 240px; }
+    .script-area { padding: 1cm 1.2cm; font-size: 12pt; }
+    .reader-page { padding: 40px 30px; }
+}
+
+@media (max-width: 600px) {
+    #app { padding: 6px 6px 0; }
+    .main-nav button { padding: 6px 10px; font-size: 12px; }
+    .main-nav button .label { display: none; }
+    .statusbar { overflow-x: auto; }
+    .statusbar .hint { display: none; }
+    .modal { min-width: unset; width: 92vw; }
+
+    /* Mobile sidebar: slide-in from the LEFT (same as desktop) */
+    :root { --sidebar-width: min(85vw, 300px); }
+
+    .editor-side {
+        position: absolute;
+        top: 0; bottom: 0; left: 0;
+        width: var(--sidebar-width);
+        max-width: 85vw;
+        border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        transform: translateX(0);
+        box-shadow: 8px 0 24px rgba(0, 0, 0, 0.4);
+        z-index: var(--z-sidebar);
+        transition:
+            transform var(--transition-slow),
+            opacity var(--transition-slow),
+            visibility var(--transition-slow);
+    }
+    .editor-side.closed {
+        width: var(--sidebar-width);
+        max-width: 85vw;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateX(-100%);
+        box-shadow: none;
+    }
+
+    .script-area { padding: 0.8rem; font-size: 11pt; }
+    .reader-page { padding: 24px 16px; font-size: 11pt; }
+}
+
+
+/* ============ REDUCED MOTION ============ */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    }

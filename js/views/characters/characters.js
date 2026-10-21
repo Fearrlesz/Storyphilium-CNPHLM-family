@@ -1,7 +1,7 @@
 // Библия персонажей.
-import { store } from '../store.js';
-import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '../ui.js';
-import { parseScript } from '../parser.js';
+import { store } from '../../store.js';
+import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '../../ui.js';
+import { parseScript } from '../../parser.js';
 
 let _unsubs = [];
 

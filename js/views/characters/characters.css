@@ -1,0 +1,38 @@
+/* ============ CHARACTERS VIEW ============ */
+.char-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+    gap: 14px;
+}
+.char-card {
+    background: var(--bg-card);
+    border: var(--border-light);
+    border-radius: var(--radius-sm);
+    padding: 16px;
+    cursor: pointer;
+    border-top: 3px solid var(--accent);
+    transition:
+        transform var(--transition),
+        box-shadow var(--transition);
+}
+.char-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-soft);
+}
+.char-card .char-name { font-weight: 700; font-size: 16px; margin-bottom: 2px; }
+.char-card .char-role {
+    font-size: 11px; color: var(--accent);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 10px;
+}
+.char-card .char-row {
+    font-size: 12px; color: var(--text-secondary); margin-bottom: 4px;
+}
+.char-card .char-row b { color: var(--text-primary); font-weight: 600; }
+.char-card .char-stats {
+    margin-top: 10px; padding-top: 8px;
+    border-top: 1px dashed var(--accent-border);
+    display: flex; gap: 12px;
+    font-size: 11px; color: var(--text-light);
+}
+.char-card .char-stats .num { font-weight: 700; color: var(--accent); }
+

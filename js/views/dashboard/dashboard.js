@@ -1,8 +1,8 @@
 // Дэшборд: цели, стрик, heatmap, помодоро, глубокая аналитика.
-import { store } from '../store.js';
-import { el, fmtNum, todayKey, promptDialog } from '../ui.js';
-import { parseScript, countWords, estimateReadTime, estimateScreenTime, fmtDuration, topWords, extractLocations } from '../parser.js';
-import { computeStreak, buildHeatmap, pomodoro } from '../features.js';
+import { store } from '../../store.js';
+import { el, fmtNum, todayKey, promptDialog } from '../../ui.js';
+import { parseScript, countWords, estimateReadTime, estimateScreenTime, fmtDuration, topWords, extractLocations } from '../../parser.js';
+import { computeStreak, buildHeatmap, pomodoro } from '../../features.js';
 
 let _unsubs = [];
 let _tickInterval = null;
