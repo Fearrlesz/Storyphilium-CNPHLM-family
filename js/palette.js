@@ -65,7 +65,7 @@ function getCommands() {
         import('./features.js').then(({ fixRussianTypography }) => {
             const fixed = fixRussianTypography(store.state.project.content);
             if (fixed !== store.state.project.content) {
-                store.setContent(fixed);
+                store.setContent(fixed, { external: true });
                 if (store.saveProject().ok) toast('Типографика исправлена', 'ok');
             } else toast('Нечего исправлять');
         });

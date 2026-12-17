@@ -6,6 +6,7 @@ import { parseScript } from '../../parser.js';
 let _unsubs = [];
 
 export function mount(host) {
+    unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
 
@@ -36,7 +37,12 @@ function render(root) {
     const chars = store.state.project.characters || [];
     const text = store.state.project.content || '';
     const { characters: stat } = parseScript(text);
-    const statMap = new Map(stat.map(s => [s.name, s]));
+    const statMap = new Map();
+    for (const s of stat) {
+        statMap.set(s.name, s);
+        const base = s.name.replace(/\s*\([^()]*\)\s*$/, '').trim();
+        if (base && !statMap.has(base)) statMap.set(base, s);
+    }
 
     if (!chars.length) {
         root.appendChild(el('div', { class: 'empty-state' }, [
@@ -112,9 +118,9 @@ function editChar(existing) {
         const inp = el(key === 'bio' ? 'textarea' : 'input', {
             class: key === 'bio' ? 'textarea' : 'input',
             rows: key === 'bio' ? 4 : undefined,
-            value: c[key] || '',
             placeholder: ph
         });
+        inp.value = c[key] || '';
         f.appendChild(inp);
         inputs[key] = inp;
         wrap.appendChild(f);
@@ -123,18 +129,29 @@ function editChar(existing) {
     const actions = [];
     if (!isNew) {
         actions.push({ label: 'Удалить', kind: 'btn-danger', onClick: () => {
-            store.state.project.characters = store.state.project.characters.filter(x => x.id !== c.id);
-            store.saveProject();
+            const prev = store.state.project.characters;
+            store.state.project.characters = prev.filter(x => x.id !== c.id);
+            if (!store.saveProject().ok) {
+                store.state.project.characters = prev;
+                toast('Не удалось сохранить изменения. Экспортируйте резервную копию.', 'err');
+                return false;
+            }
             mount(document.getElementById('view'));
         }});
     }
     actions.push({ label: isNew ? 'Создать' : 'Сохранить', kind: 'btn-primary', onClick: () => {
         const name = inputs.name.value.trim().toUpperCase();
         if (!name) { toast('Введите имя', 'warn'); return false; }
+        const before = isNew ? null : { ...c };
         c.name = name;
         for (const k in inputs) if (k !== 'name') c[k] = inputs[k].value.trim();
         if (isNew) store.state.project.characters.push(c);
         if (!store.saveProject().ok) {
+            if (isNew) {
+                store.state.project.characters = store.state.project.characters.filter(x => x.id !== c.id);
+            } else if (before) {
+                Object.assign(c, before);
+            }
             toast('Не удалось сохранить. Экспортируйте резервную копию.', 'err');
             return false;
         }

@@ -5,7 +5,6 @@ import { el, toast, openModal, confirmDialog, escapeHtml, promptDialog } from '.
 let _unsubs = [];
 
 export function mount(host) {
-    /* ✅ ИСПРАВЛЕНО: снимаем старые подписки, если mount вызван повторно */
     unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
@@ -30,15 +29,111 @@ export function mount(host) {
 
 export function unmount() { _unsubs.forEach(u => u && u()); _unsubs = []; }
 
+function anchorFromSelection(sel) {
+    return {
+        text: sel.text,
+        start: sel.start,
+        end: sel.end,
+        startBlock: sel.startBlock,
+        endBlock: sel.endBlock,
+        blockIndex: sel.startBlock
+    };
+}
+
+function anchorPosition(anchor) {
+    if (!anchor) return null;
+    if (Number.isInteger(anchor.startBlock)) return anchor.startBlock;
+    if (Number.isInteger(anchor.blockIndex)) return anchor.blockIndex;
+    return null;
+}
+
+/** Создаёт заметку из выделения в редакторе (вызывается из тулбара редактора). */
+export function createNoteFromAnchor(sel, { onSaved } = {}) {
+    if (!sel || !sel.text || !sel.text.trim()) {
+        toast('Выделите фрагмент текста в блоке, чтобы добавить заметку', 'warn');
+        return;
+    }
+    const anchor = anchorFromSelection(sel);
+    const text = sel.text;
+    const input = el('textarea', { class: 'textarea', rows: 3, placeholder: 'Что отметить в этом фрагменте' });
+    const wrap = el('div', {}, [
+        el('div', { style: 'font-size:12px;color:var(--text-secondary);margin-bottom:6px;',
+            text: 'Фрагмент: «' + text.slice(0, 120) + (text.length > 120 ? '…' : '') + '»' }),
+        input
+    ]);
+    openModal({
+        title: 'Новая заметка',
+        body: wrap,
+        actions: [
+            { label: 'Отмена' },
+            { label: 'Добавить', kind: 'btn-primary', onClick: () => {
+                const t = input.value.trim();
+                if (!t) return false;
+                store.state.project.notes.unshift({
+                    id: 'n_' + Math.random().toString(36).slice(2, 8),
+                    text: t,
+                    anchor,
+                    createdAt: Date.now(),
+                    resolved: false
+                });
+                if (store.saveProject().ok) toast('Заметка добавлена', 'ok');
+                else toast('Не удалось сохранить заметку. Экспортируйте резервную копию.', 'err');
+                render(document.getElementById('notesBody'));
+                if (onSaved) onSaved();
+            }}
+        ]
+    });
+    setTimeout(() => input.focus(), 30);
+}
+
+async function addFromSelection() {
+    let sel = null;
+    try {
+        const editor = await import('../editor/editor.js');
+        sel = editor.getLastSelection();
+    } catch (error) {
+        console.error(error);
+    }
+    if (!sel || !sel.text || !sel.text.trim()) {
+        toast('Выделите фрагмент в редакторе, затем вернитесь в заметки', 'warn');
+        return;
+    }
+    createNoteFromAnchor(sel);
+}
+
+function waitForEditor(callback, timeout = 2500) {
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const check = () => {
+        if (document.getElementById('scriptEditor')) return callback();
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (now - start >= timeout) return;
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);
+        else setTimeout(check, 30);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);
+    else setTimeout(check, 30);
+}
+
+function focusNoteAnchor(anchor) {
+    if (!anchor) return;
+    const jump = () => import('../editor/editor.js').then(m => m.focusAnchor(anchor));
+    if (location.hash === '#/editor' && document.getElementById('scriptEditor')) {
+        jump();
+    } else {
+        location.hash = '#/editor';
+        waitForEditor(jump);
+    }
+}
+
 function render(root) {
-    if (!root) return;                       // ✅ защита
+    if (!root) return;
     root.innerHTML = '';
     const notes = store.state.project.notes || [];
     if (!notes.length) {
         root.appendChild(el('div', { class: 'empty-state' }, [
             el('div', { class: 'es-ico', text: '' }),
             el('div', { class: 'es-title', text: 'Заметок нет' }),
-            el('div', { class: 'es-hint', text: 'Выделите фрагмент в редакторе и нажмите «Из выделения» — или создайте свободную заметку.' })
+            el('div', { class: 'es-hint', text: 'Выделите фрагмент в редакторе и нажмите «Заметка» — или создайте свободную заметку.' })
         ]));
         return;
     }
@@ -59,17 +154,7 @@ function render(root) {
             }}),
             el('button', { class: 'btn btn-outline btn-sm', text: '↪ Перейти', onclick: () => {
                 if (!n.anchor) return toast('Заметка без привязки');
-                location.hash = '#/editor';
-                setTimeout(() => {
-                    const ta = document.getElementById('scriptInput');
-                    if (!ta) return;
-                    ta.focus();
-                    /* ✅ ИСПРАВЛЕНО: клампим позиции, чтобы не упасть после правок текста */
-                    const max = ta.value.length;
-                    const start = Math.max(0, Math.min(n.anchor.start, max));
-                    const end   = Math.max(start, Math.min(n.anchor.end, max));
-                    ta.setSelectionRange(start, end);
-                }, 80);
+                focusNoteAnchor(n.anchor);
             }}),
             el('button', { class: 'btn btn-outline btn-sm', text: '✎ Изменить', onclick: () => editNote(n, () => render(root)) }),
             el('button', { class: 'btn btn-danger btn-sm', text: '✕', onclick: async () => {
@@ -83,42 +168,6 @@ function render(root) {
         node.appendChild(actions);
         root.appendChild(node);
     }
-}
-
-function addFromSelection() {
-    const ta = document.getElementById('scriptInput');
-    if (!ta) { toast('Откройте редактор', 'warn'); return; }
-    if (ta.selectionStart === ta.selectionEnd) { toast('Выделите фрагмент в редакторе', 'warn'); return; }
-    const start = ta.selectionStart, end = ta.selectionEnd;
-    const text = ta.value.slice(start, end);
-    const input = el('textarea', { class: 'textarea', rows: 3, placeholder: 'Что отметить в этом фрагменте' });
-    const wrap = el('div', {}, [
-        el('div', { style: 'font-size:12px;color:var(--text-secondary);margin-bottom:6px;',
-            text: 'Фрагмент: «' + text.slice(0, 120) + (text.length > 120 ? '…' : '') + '»' }),
-        input
-    ]);
-    openModal({
-        title: 'Новая заметка',
-        body: wrap,
-        actions: [
-            { label: 'Отмена' },
-            { label: 'Добавить', kind: 'btn-primary', onClick: () => {
-                const t = input.value.trim();
-                if (!t) return false;
-                store.state.project.notes.unshift({
-                    id: 'n_' + Math.random().toString(36).slice(2, 8),
-                    text: t,
-                    anchor: { start, end, text },
-                    createdAt: Date.now(),
-                    resolved: false
-                });
-                if (store.saveProject().ok) toast('Заметка добавлена', 'ok');
-                else toast('Не удалось сохранить заметку. Экспортируйте резервную копию.', 'err');
-                /* ✅ ИСПРАВЛЕНО: перерисовываем только список, без повторного mount() */
-                render(document.getElementById('notesBody'));
-            }}
-        ]
-    });
 }
 
 function editNote(existing, cb) {
@@ -137,7 +186,6 @@ function editNote(existing, cb) {
                 n.text = t;
                 if (isNew) store.state.project.notes.unshift(n);
                 store.saveProject();
-                /* ✅ ИСПРАВЛЕНО: то же — вместо mount() используем render() */
                 cb ? cb() : render(document.getElementById('notesBody'));
             }}
         ]

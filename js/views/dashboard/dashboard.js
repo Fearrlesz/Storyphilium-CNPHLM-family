@@ -8,6 +8,7 @@ let _unsubs = [];
 let _tickInterval = null;
 
 export function mount(host) {
+    unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
 
@@ -220,6 +221,9 @@ function pomodoroHtml() {
 }
 
 function wirePomodoro(root) {
+    // Один делегированный слушатель на контейнер: перерисовка innerHTML его не плодит.
+    if (root.dataset.pomoWired === '1') return;
+    root.dataset.pomoWired = '1';
     root.addEventListener('click', e => {
         const btn = e.target.closest('button[data-act]');
         if (!btn) return;
@@ -230,7 +234,8 @@ function wirePomodoro(root) {
         if (act === 'resume') pomodoro.resume();
         if (act === 'stop') pomodoro.stop();
         root.innerHTML = pomodoroHtml();
-        wirePomodoro(root);
+        const body = root.closest('.view-body');
+        if (body) syncPomodoroInterval(body);
     });
 }
 

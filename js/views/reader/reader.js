@@ -1,6 +1,16 @@
 // Читательский вид: типографская вёрстка сценария.
 import { store } from '../../store.js';
 import { el } from '../../ui.js';
+import { parseBlocks } from '../../parser.js';
+
+const READER_CLASS = {
+    scene: 'r-scene',
+    action: 'r-action',
+    character: 'r-char',
+    parenthetical: 'r-paren',
+    dialogue: 'r-dialogue',
+    transition: 'r-transition'
+};
 
 let _unsubs = [];
 
@@ -65,25 +75,19 @@ function render(page) {
     if (meta.author) title.innerHTML += `<div style="font-size:10pt;margin-top:8px;">${escapeHtml(meta.author)}</div>`;
     page.appendChild(title);
 
-    const lines = text.split('\n');
-    let inDialogue = false;
-    for (const raw of lines) {
-        const t = raw.trim();
-        if (!t) { page.appendChild(el('div', { class: 'r-empty' })); inDialogue = false; continue; }
-        if (/^(НАР\.|ИНТ\.|ЭКСТ\.|NAR\.|INT\.|EXT\.)/i.test(t)) {
-            page.appendChild(el('div', { class: 'r-scene', text: t }));
-            inDialogue = false;
-        } else if (/^\(.*\)$/.test(t)) {
-            page.appendChild(el('div', { class: 'r-paren', text: t }));
-        } else if (t === t.toUpperCase() && /[А-ЯA-Z]/.test(t) && t.length < 60) {
-            page.appendChild(el('div', { class: 'r-char', text: t }));
-            inDialogue = true;
-        } else if (inDialogue) {
-            page.appendChild(el('div', { class: 'r-dialogue', text: t }));
-        } else {
-            page.appendChild(el('div', { class: 'r-action', text: t }));
-            inDialogue = false;
+    // Единый парсер блоков: читалка видит те же типы абзацев, что редактор и экспорт.
+    const blocks = parseBlocks(text);
+    let prevKind = null;
+    for (const b of blocks) {
+        const kind = b.type === 'scene' ? 'scene'
+            : b.type === 'character' ? 'character'
+            : b.type === 'transition' ? 'transition'
+            : b.type === 'dialogue' ? 'dialogue' : 'action';
+        if (prevKind && (kind === 'scene' || (kind === 'action' && prevKind !== 'action'))) {
+            page.appendChild(el('div', { class: 'r-empty' }));
         }
+        page.appendChild(el('div', { class: READER_CLASS[b.type] || 'r-action', text: b.text }));
+        prevKind = kind;
     }
 }
 

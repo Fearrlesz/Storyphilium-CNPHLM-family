@@ -7,6 +7,7 @@ import { STORY_TEMPLATES } from '../../templates.js';
 let _unsubs = [];
 
 export function mount(host) {
+    unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
 
@@ -110,7 +111,7 @@ function renderCards(root) {
     const text = store.state.project.content || '';
     const { scenes } = parseScript(text);
     if (!scenes.length) {
-        root.innerHTML += '<div class="side-empty">Сцены появятся, как только вы начнёте писать заголовки.</div>';
+        root.appendChild(el('div', { class: 'side-empty', text: 'Сцены появятся, как только вы начнёте писать заголовки.' }));
         return;
     }
 
@@ -197,7 +198,10 @@ function addBeat() {
                     id: 'b_' + Math.random().toString(36).slice(2, 8),
                     act, title, description: inp3.value.trim(), sceneNum: null
                 });
-                store.saveProject();
+                if (!store.saveProject().ok) {
+                    toast('Не удалось сохранить бит. Экспортируйте резервную копию.', 'err');
+                    return false;
+                }
                 mount(document.getElementById('view'));
             }}
         ]
@@ -229,7 +233,10 @@ function editBeat(id) {
             }},
             { label: 'Сохранить', kind: 'btn-primary', onClick: () => {
                 b.act = inp1.value.trim(); b.title = inp2.value.trim(); b.description = inp3.value.trim();
-                store.saveProject();
+                if (!store.saveProject().ok) {
+                    toast('Не удалось сохранить бит. Экспортируйте резервную копию.', 'err');
+                    return false;
+                }
                 mount(document.getElementById('view'));
             }}
         ]
@@ -266,7 +273,10 @@ function editCard(num, scene) {
                 const updated = {};
                 for (const k in inputs) updated[k] = inputs[k].value.trim();
                 cards[num] = Object.assign({}, c, updated);
-                store.saveProject();
+                if (!store.saveProject().ok) {
+                    toast('Не удалось сохранить карточку. Экспортируйте резервную копию.', 'err');
+                    return false;
+                }
                 mount(document.getElementById('view'));
             }}
         ]
@@ -276,13 +286,38 @@ function editCard(num, scene) {
 function syncCards() {
     const text = store.state.project.content || '';
     const { scenes } = parseScript(text);
-    const cards = store.state.project.cards || {};
-    let added = 0, removed = 0;
+    if (!store.state.project.cards || typeof store.state.project.cards !== 'object') store.state.project.cards = {};
+    const cards = store.state.project.cards;
+    let added = 0, removed = 0, updated = 0;
     // Удалить карточки сцен, которых больше нет
     for (const k in cards) {
         if (!scenes.find(s => String(s.num) === k)) { delete cards[k]; removed++; }
     }
-    if (store.saveProject().ok) toast(`Карточки обновлены: +${added}, −${removed}`, 'ok');
+    // Добавить недостающие карточки и освежить авто-поля из заголовка сцены
+    for (const s of scenes) {
+        const key = String(s.num);
+        if (!cards[key]) {
+            cards[key] = {
+                purpose: '', conflict: '', mood: '',
+                location: s.location || '', tod: s.tod || '',
+                characters: Array.from(s.characters)
+            };
+            added++;
+        } else {
+            const card = cards[key];
+            const loc = s.location || '';
+            const tod = s.tod || '';
+            const chars = Array.from(s.characters);
+            if (card.location !== loc || card.tod !== tod
+                || JSON.stringify(card.characters || []) !== JSON.stringify(chars)) {
+                card.location = loc;
+                card.tod = tod;
+                card.characters = chars;
+                updated++;
+            }
+        }
+    }
+    if (store.saveProject().ok) toast(`Карточки обновлены: +${added}, −${removed}, ~${updated}`, 'ok');
     else toast('Не удалось сохранить изменения. Экспортируйте резервную копию.', 'err');
     mount(document.getElementById('view'));
 }

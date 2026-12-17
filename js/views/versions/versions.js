@@ -5,6 +5,7 @@ import { el, toast, openModal, confirmDialog, fmtDate, escapeHtml } from '../../
 let _unsubs = [];
 
 export function mount(host) {
+    unmount();
     host.innerHTML = '';
     const view = el('div', { class: 'view' });
 

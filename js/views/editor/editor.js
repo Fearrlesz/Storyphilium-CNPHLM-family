@@ -926,7 +926,8 @@ export function mount(host) {
                     suppressStoreSync = false;
                     renderEditor();
                     resetHistory(fixed);
-                    toast('Типографика исправлена', 'ok');
+                    if (store.saveProject().ok) toast('Типографика исправлена', 'ok');
+                    else toast('Не удалось сохранить текст. Экспортируйте резервную копию.', 'err');
                 } else toast('Нечего исправлять');
             }
         }),
@@ -1170,14 +1171,16 @@ function createSnapshot() {
 function formatAll() {
     const normalized = blocksToText(parseBlocks(serializeBlocksToText()));
     const before = store.state.project.content || '';
-    if (normalized !== before) {
+    const changed = normalized !== before;
+    if (changed) {
         suppressStoreSync = true;
         store.setContent(normalized);
         suppressStoreSync = false;
     }
     renderEditor();
     resetHistory(normalized);
-    toast('Текст отформатирован', 'ok');
+    if (store.saveProject().ok) toast('Текст отформатирован', 'ok');
+    else toast('Не удалось сохранить текст. Экспортируйте резервную копию.', 'err');
 }
 
 function buildFindControls() {
