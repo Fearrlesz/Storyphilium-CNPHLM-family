@@ -17,8 +17,8 @@
     box-shadow: var(--shadow-soft);
     display: flex;
     align-items: center;
-    padding: 0 16px;
-    gap: 14px;
+    padding: 0 12px;
+    gap: 10px;
     flex-shrink: 0;
     overflow-x: auto;
     overflow-y: hidden;

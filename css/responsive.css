@@ -1,7 +1,25 @@
 /* ============ RESPONSIVE ============ */
-@media (max-width: 900px) {
-    .topbar { padding: 0 10px; gap: 8px; }
+/* Шапка: не даём импорту/экспорту уезжать за край на средних и узких окнах */
+@media (max-width: 1320px) {
     .topbar .brand .family { display: none; }
+    .topbar { gap: 8px; }
+    .topbar select { max-width: 150px; }
+}
+@media (max-width: 1040px) {
+    .topbar .brand { display: none; }
+    .topbar { padding: 0 10px; gap: 6px; }
+    .topbar select { max-width: 126px; }
+    .project-selector select { max-width: 120px; }
+    .topbar #paletteBtn { padding: 6px 8px; }
+}
+@media (max-width: 640px) {
+    .topbar { gap: 4px; padding: 0 6px; }
+    .topbar select { max-width: 104px; }
+    .topbar #focusBtn { display: none; }
+    .topbar #paletteBtn span { display: none; }
+    .topbar .btn-sm { padding: 6px 7px; font-size: 12px; }
+}
+@media (max-width: 900px) {
     :root { --sidebar-width: 240px; }
     .script-area { padding: 1cm 1.2cm; font-size: 12pt; }
     .reader-page { padding: 40px 30px; }

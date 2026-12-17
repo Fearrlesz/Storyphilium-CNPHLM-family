@@ -84,19 +84,20 @@ function buildTopbar() {
     top.appendChild(el('div', { class: 'spacer' }));
 
     // Theme
-    const themeSel = el('select', { class: 'select', style: 'padding:6px 10px;font-size:12px;' });
+    const themeSel = el('select', { id: 'themeSelect', class: 'select', style: 'padding:6px 10px;font-size:12px;' });
     for (const [id, label] of THEMES) themeSel.appendChild(el('option', { value: id, text: label, selected: store.state.ui.theme === id }));
     themeSel.addEventListener('change', () => store.setUI({ theme: themeSel.value }));
     top.appendChild(themeSel);
 
     // Palette
-    top.appendChild(el('button', { class: 'btn btn-secondary btn-sm', title: 'Палитра (Ctrl+K)', html: '⌘ <span style="opacity:0.6;font-size:10px;">Ctrl+K</span>', onclick: openPalette }));
+    top.appendChild(el('button', { id: 'paletteBtn', class: 'btn btn-secondary btn-sm', title: 'Палитра (Ctrl+K)', html: '⌘ <span style="opacity:0.6;font-size:10px;">Ctrl+K</span>', onclick: openPalette }));
 
     // Focus
     top.appendChild(el('button', { class: 'btn btn-secondary btn-icon', id: 'focusBtn', title: 'Фокус (Ctrl+F)', text: '◎', onclick: () => store.setUI({ focus: !store.state.ui.focus }) }));
 
     // Import
     top.appendChild(el('button', {
+        id: 'importBtn',
         class: 'btn btn-secondary btn-sm',
         text: 'Импорт',
         title: 'Импорт сценария (.fountain, .fdx, .txt, .md) или проекта (.json)',
@@ -104,11 +105,11 @@ function buildTopbar() {
     }));
 
     // Export
-    const expSel = el('select', { class: 'select', style: 'padding:6px 8px;font-size:12px;' });
+    const expSel = el('select', { id: 'exportSelect', class: 'select', style: 'padding:6px 8px;font-size:12px;' });
     for (const f of EXPORT_FORMATS) expSel.appendChild(el('option', { value: f.id, text: f.label }));
     expSel.addEventListener('change', () => { runExport(expSel.value); expSel.selectedIndex = 0; });
     top.appendChild(expSel);
-    top.appendChild(el('button', { class: 'btn btn-primary btn-sm', text: 'Экспорт', onclick: () => runExport(expSel.value) }));
+    top.appendChild(el('button', { id: 'exportBtn', class: 'btn btn-primary btn-sm', text: 'Экспорт', onclick: () => runExport(expSel.value) }));
 }
 
 function refreshProjectSelect(sel) {
@@ -344,6 +345,8 @@ function boot() {
         localStorage.setItem(flagKey, today);
     }
 
+    if (typeof window !== 'undefined') window.__storyphiliumBooted = true;
+    document.getElementById('bootError')?.setAttribute('hidden', '');
     console.log('%cСторифилиум', 'font-size:20px;font-weight:bold;color:#8A6CD4', '— среда сценариста');
     console.log('Ctrl+K — палитра команд');
     console.log('Горячие клавиши: Ctrl+S, Ctrl+F, Ctrl+K, Ctrl+T');

@@ -8,8 +8,66 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:ital,wght@0,400;0,700;1,400;1,700&family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="css/app.css" />
+    <style>
+        .boot-error {
+            position: fixed; inset: 0; z-index: 100000;
+            display: flex; align-items: center; justify-content: center;
+            padding: 20px; background: #0B0A14; color: #E5B8FF;
+            font-family: Inter, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        }
+        .boot-error[hidden] { display: none; }
+        .boot-error__card {
+            max-width: 620px; width: 100%; padding: 26px 28px;
+            background: #15132B; border: 1px solid #4A3A7A; border-radius: 12px;
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); line-height: 1.55;
+        }
+        .boot-error__card h1 { font-size: 20px; margin: 0 0 10px; }
+        .boot-error__card p { margin: 8px 0; color: #B89AD9; font-size: 14px; }
+        .boot-error__card code, .boot-error__cmd {
+            font-family: 'Courier Prime', 'Courier New', monospace;
+            background: #0F0D1F; color: #E5B8FF;
+            border: 1px solid #4A3A7A; border-radius: 6px;
+        }
+        .boot-error__card code { padding: 2px 6px; }
+        .boot-error__cmd { display: block; padding: 10px 12px; margin: 6px 0 12px; font-size: 14px; user-select: all; }
+        .boot-error__detail { font-size: 12px !important; color: #8A7AAA !important; word-break: break-word; margin-top: 14px !important; }
+    </style>
 </head>
 <body>
+    <div id="bootError" class="boot-error" hidden role="alert">
+        <div class="boot-error__card">
+            <h1>Storyphilium не смог загрузиться</h1>
+            <p>Современные браузеры (Chrome, Edge, Firefox) блокируют ES-модули, если открыть <code>index.html</code> напрямую как файл (<code>file://</code>). Запустите локальный сервер из папки проекта:</p>
+            <code class="boot-error__cmd">node server.mjs</code>
+            <p>или дважды кликните <code>start.cmd</code> в папке проекта (Windows), затем откройте <code>http://localhost:5173</code>.</p>
+            <p>Node.js не нужен для работы редактора как такового — он используется только как крошечный локальный веб-сервер без зависимостей.</p>
+            <p class="boot-error__detail" id="bootErrorDetail"></p>
+        </div>
+    </div>
+    <script>
+        /* Страховка от «пустого экрана»: если модули не загрузились (file://, старая версия браузера, ошибка запуска) — показываем понятную инструкцию. */
+        (function () {
+            window.__storyphiliumBooted = false;
+            function showBootError(detail) {
+                if (window.__storyphiliumBooted) return;
+                var box = document.getElementById('bootError');
+                if (!box) return;
+                box.hidden = false;
+                if (detail) {
+                    var d = document.getElementById('bootErrorDetail');
+                    if (d) d.textContent = 'Техническая деталь: ' + detail;
+                }
+            }
+            window.__showStoryphiliumBootError = showBootError;
+            window.addEventListener('error', function (event) {
+                if (window.__storyphiliumBooted) return;
+                showBootError(event && event.message ? event.message : 'ошибка загрузки скриптов');
+            }, true);
+            setTimeout(function () {
+                if (!window.__storyphiliumBooted) showBootError('модули не загрузились за 2,5 с');
+            }, 2500);
+        })();
+    </script>
     <div id="app">
         <header class="topbar" id="topbar"></header>
         <nav class="main-nav" id="mainNav"></nav>
