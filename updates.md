@@ -259,3 +259,40 @@ if (!isNaN(d.getTime())) {
 Цвета текста и фона продолжают следовать выбранной теме Storyphilium. Из STARC также перенесены Courier Prime 12 pt, компактные скругления элементов и более сдержанная тень боковой панели.
 
 Нумерация сцен уже отображается в списке сцен и обновляется автоматически, поэтому отдельная повторяющая её функция не добавлялась.
+
+## 2026-12-17: Комплексное обновление 2.0 — блочная модель, схема v2, импорт/экспорт, надёжность UI
+
+### Архитектура и парсер
+
+- `js/parser.js`: добавлена единая модель блоков `parseBlocks()` / `blocksToText()` (типы `action`, `scene`, `character`, `dialogue`, `parenthetical`, `transition`), `BLOCK_TYPES`, `normalizeScriptText()`. `parseScript()` переписан поверх блоков: имя персонажа распознаётся только если следующей непустой строкой идёт реплика или ремарка; ремарки стали отдельными блоками.
+- `js/store.js`: схема проекта `schemaVersion: 2`. Проект хранит канонический текст `content` и производные `blocks`; при загрузке старые схемы 0/1 мигрируют через `migrateProject()` без потери неизвестных полей, устаревшие `blocks` пересобираются из текста. Добавлены `getBlocks()`, `setBlocks()`, `importProjectData()` с отклонением будущих схем и защитой повреждённого проекта. Резервная копия и JSON-экспорт пишутся без BOM.
+- `tests/characterization.test.js`: тест миграции №17 приведён к новой контрактной схеме (`schemaVersion: 2`), остальные 20 характеризационных тестов не менялись.
+
+### Редактор (`js/views/editor/editor.js`)
+
+- Блочный contenteditable-редактор с сохранённой STARC-вёрсткой (`.el-scene`, `.el-character`, `.el-dialogue`, `.el-parenthetical`, `.el-action`, `.el-transition`).
+- Восстановлен контракт: `completeCharacterName()`, `cycleLineType(reverse)`, `handleSmartEnter(e)`, `LINE_INDENT`.
+- Добавлена панель поиска и замены (кнопка «Поиск», `Ctrl+H`): «Далее», «Назад», «Заменить», «Заменить всё», счётчик совпадений, `Esc` — закрыть.
+- Выделение запоминается для заметок (`getLastSelection()`, `clearLastSelection()`), переходы `focusScene(num)` и `focusAnchor(anchor)` работают по блокам; заметка создаётся через `createNoteFromAnchor()` из `js/views/notes/notes.js`.
+- Исправлены `is-active` у вкладок сайдбара, синхронизация при внешнем изменении текста (`content:changed` с флагом `external`), обработка ошибок сохранения в «Типографике» и «Формате».
+
+### Импорт и экспорт
+
+- `js/import.js` (новый): импорт `.fountain`, `.fdx`, `.txt`, `.md` и JSON-проектов/резервных копий. Экспортёры `parseFountain()`, `parseFdx()`, `parseMarkdown()`, `parseImportFile()` не зависят от DOM; `importFromFile()` подтверждает замену, создаёт снимок «Перед импортом» и сообщает об ошибках записи.
+- `js/exports.js`: все форматы (TXT, Fountain, FDX, Markdown, RTF, HTML, PDF-печать, JSON, список сцен) строятся из `parseBlocks()`. FDX и RTF получили корректные типы абзацев и STARC-отступы/юникод; печать — `@page Letter`, поля 38.1 мм слева и 25.4 мм с остальных сторон, Courier Prime 12pt (`css/overlays.css`, `buildPrintHtml()`).
+- `js/main.js`, `js/palette.js`: кнопка «Импорт» в шапке и команда палитры; `Ctrl+H` открывает поиск редактора с любого экрана; исправлен `autoCloseEditorSidebar` (синхронизирует `ui.sidebarOpen`); пункт палитры «Найти/заменить» и переход к сцене работают через API редактора, а не через удалённый `#scriptInput`.
+
+### Исправления других разделов
+
+- `js/views/notes/notes.js`: добавлен экспорт `createNoteFromAnchor()`; «Из выделения» и «Перейти» используют API блочного редактора; сохранение заметок проверяет результат записи.
+- `js/views/structure/structure.js`: `mount()` вызывает `unmount()` (нет утечки подписок); `syncCards()` реально считает добавленные/обновлённые карточки и показывает `+N, −N, ~N`; сохранение карточек и битов проверяет ошибку записи.
+- `js/views/characters/characters.js`: `mount()` вызывает `unmount()`; значение `textarea` задаётся через `.value`; статистика находит персонажей с уточнением в скобках; при ошибке сохранения изменения откатываются.
+- `js/views/versions/versions.js`, `js/views/dashboard/dashboard.js`: добавлен `unmount()` при повторном монтировании; в помодоро устранено размножение обработчиков клика.
+- `js/views/reader/reader.js`: читалка использует общий `parseBlocks()` вместо дублирующих регулярных выражений; добавлен стиль `.r-transition`.
+- `js/ui.js`: `el()` корректно задаёт `value`; `toast()` не падает без хоста; `downloadBlob()` поддерживает опцию `bom: false`.
+
+### Тесты и документация
+
+- `tests/upgrade.test.js` (новый, 16 тестов): обратимость блоков, схема v2 и миграция v1, импорт резервных копий, парсеры Fountain/FDX/Markdown/TXT/JSON, экспорт Fountain/RTF/FDX/Markdown/JSON.
+- Итого: `node --test` — 37 тестов, 37 проходят.
+- `README.md` актуализирован: возможности, импорт, схема v2, горячие клавиши, тесты.
