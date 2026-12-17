@@ -94,7 +94,6 @@ export function blocksToText(blocks) {
     for (const block of (blocks || [])) {
         const type = BLOCK_TYPES.includes(block && block.type) ? block.type : 'action';
         const text = String(block && block.text != null ? block.text : '')
-            .replace(/\u00A0/g, ' ')
             .replace(/[\r\n]+/g, ' ')
             .trim();
         if (!text) continue;

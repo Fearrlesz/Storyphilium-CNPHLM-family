@@ -257,11 +257,11 @@ test('старый проект мигрирует к текущей схеме 
   const store = await createIsolatedStore(storage);
   const persisted = JSON.parse(storage.getItem('sp.project.legacy'));
 
-  assert.equal(store.state.project.schemaVersion, 1);
+  assert.equal(store.state.project.schemaVersion, 2);
   assert.equal(store.state.project.content, 'Черновик старой схемы');
   assert.equal(store.state.project.meta.author, 'Автор');
   assert.equal(store.state.project.customField, 'keep me');
-  assert.equal(persisted.schemaVersion, 1);
+  assert.equal(persisted.schemaVersion, 2);
 });
 
 test('проект с более новой версией схемы не перезаписывается старым клиентом', async () => {

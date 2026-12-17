@@ -72,7 +72,6 @@ function parseTextToBlocks(text) {
    ============================================================ */
 function getBlockText(node) {
     return (node.textContent || '')
-        .replace(/\u00A0/g, ' ')
         .replace(/[\r\n]+/g, ' ');
 }
 

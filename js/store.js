@@ -1,10 +1,13 @@
 // Центральное состояние + сохранение в localStorage + подписки.
+// Схема проекта v2: канонический текст `content` + производная модель блоков `blocks`.
+import { parseBlocks, blocksToText, BLOCK_TYPES } from './parser.js';
+
 const LS_PROJECTS = 'sp.projects';       // список имён
 const LS_CURRENT  = 'sp.current';        // активный проект
 const LS_PROJECT  = n => `sp.project.${n}`;
 const LS_UI       = 'sp.ui';
 const LS_DISCIPLINE = 'sp.discipline';
-const PROJECT_SCHEMA_VERSION = 1;
+export const PROJECT_SCHEMA_VERSION = 2;
 
 function localDateKey() {
     const date = new Date();
@@ -24,10 +27,49 @@ function writeJSON(key, value) {
     }
 }
 
-const DEFAULT_PROJECT = () => ({
-    schemaVersion: PROJECT_SCHEMA_VERSION,
-    name: 'default',
-    content: `НАР. КВАРТИРА ИВАНА — ДЕНЬ
+/* ---------- Модель блоков (схема v2) ---------- */
+let blockSeq = 0;
+export function makeBlockId() {
+    blockSeq++;
+    return `blk_${Date.now().toString(36)}_${blockSeq.toString(36)}`;
+}
+
+function cleanText(value) {
+    return String(value ?? '')
+        .replace(/\r\n?/g, '\n')
+        .replace(/\n+/g, ' ')
+        .trim();
+}
+
+export function normalizeBlock(block) {
+    if (!block || typeof block !== 'object') return null;
+    const type = BLOCK_TYPES.includes(block.type) ? block.type : 'action';
+    const text = cleanText(block.text ?? block.content);
+    if (!text) return null;
+    return {
+        id: typeof block.id === 'string' && block.id ? block.id : makeBlockId(),
+        type,
+        text
+    };
+}
+
+export function normalizeBlocks(blocks) {
+    return (Array.isArray(blocks) ? blocks : []).map(normalizeBlock).filter(Boolean);
+}
+
+export function blocksFromText(text) {
+    return normalizeBlocks(parseBlocks(text));
+}
+
+function resolveBlocks(rawBlocks, content) {
+    const normalized = normalizeBlocks(rawBlocks);
+    if (normalized.length && blocksToText(normalized).trim() === String(content ?? '').trim()) {
+        return normalized;
+    }
+    return blocksFromText(content);
+}
+
+const DEFAULT_CONTENT = `НАР. КВАРТИРА ИВАНА — ДЕНЬ
 
 Иван сидит на диване, смотрит в стену. За окном шумят машины.
 
@@ -52,20 +94,77 @@ const DEFAULT_PROJECT = () => ({
 
 ДМИТРИЙ
 (пауза)
-Не знаю, с чего начать.`,
-    meta: {
-        title: 'Новый сценарий', subtitle: '', author: '', format: 'film',
-        genre: '', deadline: '', targetPages: 110, logline: '', synopsis: '', tags: []
-    },
-    characters: [],
-    beats: [],              // [{ id, act, title, description, sceneNum }]
-    cards: {},              // { [sceneNum]: { purpose, conflict, location, tod, characters: [], mood } }
-    notes: [],              // [{ id, text, anchor: {start,end}, createdAt, resolved }]
-    versions: [],           // [{ id, name, content, createdAt, wordCount, auto }]
-    sessions: [],           // [{ start, end, words, date }]
-    dailyProgress: {},      // { 'YYYY-MM-DD': { words, minutes } }
-    settings: {}
-});
+Не знаю, с чего начать.`;
+
+const DEFAULT_PROJECT = () => {
+    const content = DEFAULT_CONTENT;
+    return {
+        schemaVersion: PROJECT_SCHEMA_VERSION,
+        name: 'default',
+        content,
+        blocks: blocksFromText(content),
+        updatedAt: Date.now(),
+        meta: {
+            title: 'Новый сценарий', subtitle: '', author: '', format: 'film',
+            genre: '', deadline: '', targetPages: 110, logline: '', synopsis: '', tags: [],
+            draftDate: '', contact: '', copyright: ''
+        },
+        characters: [],
+        beats: [],              // [{ id, act, title, description, sceneNum }]
+        cards: {},              // { [sceneNum]: { purpose, conflict, location, tod, characters: [], mood } }
+        notes: [],              // [{ id, text, anchor: { start, end, text, startBlock, endBlock, blockIndex }, createdAt, resolved }]
+        versions: [],           // [{ id, name, content, createdAt, wordCount, auto }]
+        sessions: [],           // [{ start, end, words, date }]
+        dailyProgress: {},      // { 'YYYY-MM-DD': { words, minutes } }
+        settings: { typography: 'manual' }
+    };
+};
+
+function normalizeNote(note) {
+    if (!note || typeof note !== 'object') return null;
+    return {
+        ...note,
+        id: typeof note.id === 'string' && note.id ? note.id : 'n_' + Math.random().toString(36).slice(2, 8),
+        text: String(note.text ?? ''),
+        anchor: note.anchor && typeof note.anchor === 'object' ? note.anchor : null,
+        createdAt: Number.isFinite(note.createdAt) ? note.createdAt : Date.now(),
+        resolved: !!note.resolved
+    };
+}
+
+/**
+ * Приводит проект любой поддерживаемой схемы (0, 1, 2) к схеме v2.
+ * Неизвестные поля сохраняются.
+ */
+export function migrateProject(project, name) {
+    const defaults = DEFAULT_PROJECT();
+    const p = project && typeof project === 'object' && !Array.isArray(project) ? project : {};
+    const content = typeof p.content === 'string' ? p.content : defaults.content;
+    const meta = p.meta && typeof p.meta === 'object' && !Array.isArray(p.meta)
+        ? { ...defaults.meta, ...p.meta }
+        : { ...defaults.meta };
+    if (!Array.isArray(meta.tags)) meta.tags = [];
+
+    Object.assign(p, {
+        name: name || p.name || 'default',
+        content,
+        blocks: resolveBlocks(p.blocks, content),
+        characters: Array.isArray(p.characters) ? p.characters : [],
+        beats: Array.isArray(p.beats) ? p.beats : [],
+        notes: Array.isArray(p.notes) ? p.notes.map(normalizeNote).filter(Boolean) : [],
+        versions: Array.isArray(p.versions) ? p.versions : [],
+        sessions: Array.isArray(p.sessions) ? p.sessions : [],
+        cards: p.cards && typeof p.cards === 'object' && !Array.isArray(p.cards) ? p.cards : {},
+        dailyProgress: p.dailyProgress && typeof p.dailyProgress === 'object' && !Array.isArray(p.dailyProgress) ? p.dailyProgress : {},
+        meta,
+        settings: p.settings && typeof p.settings === 'object' && !Array.isArray(p.settings)
+            ? { ...defaults.settings, ...p.settings }
+            : { ...defaults.settings },
+        schemaVersion: PROJECT_SCHEMA_VERSION,
+        updatedAt: Number.isFinite(p.updatedAt) ? p.updatedAt : Date.now()
+    });
+    return p;
+}
 
 class Store {
     constructor() {
@@ -127,33 +226,18 @@ class Store {
             this._setSaveStatus('error', error);
             return;
         }
-        const defaults = DEFAULT_PROJECT();
-        this.state.project = data && typeof data === 'object' && !Array.isArray(data) ? data : defaults;
-        this.state.project.name = this.state.currentProject;
-        const previousSchemaVersion = Number.isInteger(this.state.project.schemaVersion)
-            ? this.state.project.schemaVersion
+        const source = data && typeof data === 'object' && !Array.isArray(data) ? data : DEFAULT_PROJECT();
+        const previousSchemaVersion = Number.isInteger(source.schemaVersion)
+            ? source.schemaVersion
             : 0;
         if (previousSchemaVersion > PROJECT_SCHEMA_VERSION) {
             const error = new Error(`Unsupported project schema version: ${previousSchemaVersion}`);
+            this.state.project = source;
             this.state.projectLoadError = { error, raw };
             this._setSaveStatus('error', error);
             return;
         }
-        // Миграция: гарантируем наличие полей.
-        const p = this.state.project;
-        Object.assign(p, {
-            content: typeof p.content === 'string' ? p.content : defaults.content,
-            characters: Array.isArray(p.characters) ? p.characters : [],
-            beats: Array.isArray(p.beats) ? p.beats : [],
-            notes: Array.isArray(p.notes) ? p.notes : [],
-            versions: Array.isArray(p.versions) ? p.versions : [],
-            sessions: Array.isArray(p.sessions) ? p.sessions : [],
-            cards: typeof p.cards === 'object' && p.cards !== null && !Array.isArray(p.cards) ? p.cards : {},
-            dailyProgress: typeof p.dailyProgress === 'object' && p.dailyProgress !== null && !Array.isArray(p.dailyProgress) ? p.dailyProgress : {},
-            meta: typeof p.meta === 'object' && p.meta !== null ? Object.assign(defaults.meta, p.meta) : defaults.meta,
-            settings: p.settings && typeof p.settings === 'object' ? p.settings : {},
-            schemaVersion: PROJECT_SCHEMA_VERSION
-        });
+        this.state.project = migrateProject(source, this.state.currentProject);
         this.state.projectLoadError = null;
         if (previousSchemaVersion < PROJECT_SCHEMA_VERSION && raw) this.saveProject();
         else this._setSaveStatus('saved');
@@ -180,9 +264,9 @@ class Store {
         if (names.includes(name)) return false;
         names.push(name);
         names.sort();
-        const p = template ? { ...DEFAULT_PROJECT(), ...template, name } : DEFAULT_PROJECT();
-        p.name = name;
-        const projectWrite = this._handleWriteResult(writeJSON(LS_PROJECT(name), p));
+        const base = template ? migrateProject({ ...DEFAULT_PROJECT(), ...template }, name) : DEFAULT_PROJECT();
+        base.name = name;
+        const projectWrite = this._handleWriteResult(writeJSON(LS_PROJECT(name), base));
         if (!projectWrite.ok) return false;
         const listWrite = this._handleWriteResult(writeJSON(LS_PROJECTS, names));
         if (!listWrite.ok) {
@@ -213,6 +297,33 @@ class Store {
         return true;
     }
 
+    /**
+     * Импортирует проект из резервной копии или JSON-экспорта в текущий проект.
+     * Более новые схемы отклоняются, чтобы не потерять данные.
+     */
+    importProjectData(payload) {
+        const source = payload && typeof payload === 'object' && payload.project && typeof payload.project === 'object'
+            ? payload.project
+            : payload;
+        if (!source || typeof source !== 'object' || Array.isArray(source)) {
+            return { ok: false, error: new Error('Некорректные данные проекта') };
+        }
+        const version = Number.isInteger(source.schemaVersion) ? source.schemaVersion : 0;
+        if (version > PROJECT_SCHEMA_VERSION) {
+            return { ok: false, error: new Error(`Unsupported project schema version: ${version}`) };
+        }
+        if (this.state.projectLoadError) {
+            return { ok: false, error: new Error('Текущий проект повреждён. Сначала экспортируйте резервную копию.') };
+        }
+        this.state.project = migrateProject({ ...source }, this.state.currentProject);
+        this.state.projectLoadError = null;
+        const saved = this.saveProject();
+        this.emit('versions:changed');
+        this.emit('project:changed', this.state.currentProject);
+        this.emit('change');
+        return saved.ok ? { ok: true, project: this.state.project } : { ok: false, error: saved.error };
+    }
+
     saveProject() {
         if (!this.state.project) return { ok: false, error: new Error('No project is loaded') };
         if (this.state.projectLoadError) {
@@ -220,9 +331,18 @@ class Store {
             this._setSaveStatus('error', result.error);
             return result;
         }
+        const p = this.state.project;
+        // Держим производную модель блоков синхронной с текстом (на случай прямых правок content).
+        if (typeof p.content === 'string') {
+            const current = Array.isArray(p.blocks) ? p.blocks : null;
+            if (!current || blocksToText(current).trim() !== p.content.trim()) {
+                p.blocks = blocksFromText(p.content);
+            }
+        }
+        p.updatedAt = Date.now();
         this._setSaveStatus('saving');
         return this._handleWriteResult(
-            writeJSON(LS_PROJECT(this.state.currentProject), this.state.project),
+            writeJSON(LS_PROJECT(this.state.currentProject), p),
             { project: true }
         );
     }
@@ -250,17 +370,33 @@ class Store {
         };
     }
 
-    /* -------- content -------- */
-    setContent(text) {
+    /* -------- content & blocks -------- */
+    _applyContent(text, blocks = null) {
         const prev = this.state.project.content || '';
         const prevW = prev.trim() ? prev.trim().split(/\s+/).length : 0;
         const newW = text.trim() ? text.trim().split(/\s+/).length : 0;
         const delta = newW - prevW;
         this.state.project.content = text;
+        this.state.project.blocks = blocks || blocksFromText(text);
         if (delta > 0) this._addProgress(delta);
         this.state.sessionWords += Math.max(0, delta);
         this._scheduleSave();
         this.emit('content:changed');
+    }
+
+    setContent(text) {
+        this._applyContent(String(text ?? ''));
+    }
+
+    setBlocks(blocks) {
+        const normalized = normalizeBlocks(blocks);
+        this._applyContent(blocksToText(normalized), normalized);
+    }
+
+    getBlocks() {
+        const p = this.state.project;
+        if (!p) return [];
+        return resolveBlocks(p.blocks, p.content || '');
     }
 
     _addProgress(deltaWords) {
