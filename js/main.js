@@ -14,19 +14,21 @@ import * as Reader from './views/reader/reader.js';
 import * as Dashboard from './views/dashboard/dashboard.js';
 import * as Versions from './views/versions/versions.js';
 
+const svgIco = (paths) => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
 const VIEWS = [
-    ['editor', '', 'Редактор', Editor],
-    ['structure', '', 'Структура', Structure],
-    ['characters', '', 'Персонажи', Characters],
-    ['notes', '', 'Заметки', Notes],
-    ['reader', '', 'Читатель', Reader],
-    ['dashboard', '', 'Дэшборд', Dashboard],
-    ['versions', '', 'Ревизии', Versions]
+    ['editor', svgIco('<path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>'), 'Редактор', Editor],
+    ['structure', svgIco('<path d="m12 2 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>'), 'Структура', Structure],
+    ['characters', svgIco('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'), 'Персонажи', Characters],
+    ['notes', svgIco('<path d="M15 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/><path d="M8 13h8"/><path d="M8 17h5"/>'), 'Заметки', Notes],
+    ['reader', svgIco('<path d="M2 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H2Z"/><path d="M22 4h-7a3 3 0 0 0-3 3v13a2 2 0 0 1 2-2h8Z"/>'), 'Читатель', Reader],
+    ['dashboard', svgIco('<path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M12 10v8"/><path d="M17 6v12"/>'), 'Дэшборд', Dashboard],
+    ['versions', svgIco('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>'), 'Ревизии', Versions]
 ];
 
 const THEMES = [
     ['cosmic', 'Космическая пыль'], ['espresso', 'Ароматный эспрессо'],
-    ['neural-white', ''], ['emerald', 'Изумрудный город'],
+    ['neural-white', 'Neural White'], ['emerald', 'Изумрудный город'],
     ['neural-blue', 'Лазурные волны']
 ];
 
@@ -47,9 +49,15 @@ function buildTopbar() {
     const top = document.getElementById('topbar');
     top.innerHTML = '';
     const brand = el('div', { class: 'brand' }, [
-        el('span', { class: 'story', text: 'Сторифилиум' }),
-        el('span', { class: 'sep', text: '·' }),
-        el('span', { class: 'family', text: 'Храм Честных Историй' })
+        el('span', {
+            class: 'brand-mark',
+            html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><path d="M16 8 2 22"/><path d="M17.5 15H9"/></svg>'
+        }),
+        el('span', { class: 'brand-text' }, [
+            el('span', { class: 'story', text: 'Сторифилиум' }),
+            el('span', { class: 'sep', text: '·' }),
+            el('span', { class: 'family', text: 'Храм Честных Историй' })
+        ])
     ]);
     top.appendChild(brand);
 
@@ -82,18 +90,21 @@ function buildTopbar() {
     top.appendChild(projSel);
 
     top.appendChild(el('div', { class: 'spacer' }));
+    top.appendChild(el('span', { class: 'topbar-sep', 'aria-hidden': 'true' }));
 
     // Theme
-    const themeSel = el('select', { id: 'themeSelect', class: 'select', style: 'padding:6px 10px;font-size:12px;' });
+    const themeSel = el('select', { id: 'themeSelect', class: 'select', title: 'Тема оформления (Ctrl+T)' });
     for (const [id, label] of THEMES) themeSel.appendChild(el('option', { value: id, text: label, selected: store.state.ui.theme === id }));
     themeSel.addEventListener('change', () => store.setUI({ theme: themeSel.value }));
     top.appendChild(themeSel);
 
     // Palette
-    top.appendChild(el('button', { id: 'paletteBtn', class: 'btn btn-secondary btn-sm', title: 'Палитра (Ctrl+K)', html: '⌘ <span style="opacity:0.6;font-size:10px;">Ctrl+K</span>', onclick: openPalette }));
+    top.appendChild(el('button', { id: 'paletteBtn', class: 'btn btn-secondary btn-sm', title: 'Палитра команд (Ctrl+K)', html: '⌘ <span>Ctrl+K</span>', onclick: openPalette }));
 
     // Focus
     top.appendChild(el('button', { class: 'btn btn-secondary btn-icon', id: 'focusBtn', title: 'Фокус (Ctrl+F)', text: '◎', onclick: () => store.setUI({ focus: !store.state.ui.focus }) }));
+
+    top.appendChild(el('span', { class: 'topbar-sep', 'aria-hidden': 'true' }));
 
     // Import
     top.appendChild(el('button', {
@@ -105,7 +116,7 @@ function buildTopbar() {
     }));
 
     // Export
-    const expSel = el('select', { id: 'exportSelect', class: 'select', style: 'padding:6px 8px;font-size:12px;' });
+    const expSel = el('select', { id: 'exportSelect', class: 'select', title: 'Формат экспорта' });
     for (const f of EXPORT_FORMATS) expSel.appendChild(el('option', { value: f.id, text: f.label }));
     expSel.addEventListener('change', () => { runExport(expSel.value); expSel.selectedIndex = 0; });
     top.appendChild(expSel);
@@ -136,21 +147,14 @@ function buildNav() {
 function buildStatusbar() {
     const bar = document.getElementById('statusbar');
     bar.innerHTML = '';
-    bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '<span class="num" id="stat-chars">0</span>' })
-    ]));
-    bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '<span class="num" id="stat-words">0</span>' })
-    ]));
-    bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '<span class="num" id="stat-scenes">0</span>' })
-    ]));
-    bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '<span class="num" id="stat-characters">0</span>' })
-    ]));
-    bar.appendChild(el('span', { class: 'stat' }, [
-        el('span', { html: '<span class="num" id="stat-pages">0</span>' })
-    ]));
+    const statItem = (id, label, title) => el('span', { class: 'stat', title }, [
+        el('span', { html: `<span class="num" id="${id}">0</span><span class="stat-label">${label}</span>` })
+    ]);
+    bar.appendChild(statItem('stat-chars', 'знаков', 'Символов в сценарии'));
+    bar.appendChild(statItem('stat-words', 'слов', 'Слов в сценарии'));
+    bar.appendChild(statItem('stat-scenes', 'сцен', 'Сцен в сценарии'));
+    bar.appendChild(statItem('stat-characters', 'персонажей', 'Персонажей в сценарии'));
+    bar.appendChild(statItem('stat-pages', 'стр.', 'Примерный объём страниц'));
 
     bar.appendChild(el('span', { class: 'spacer' }));
 

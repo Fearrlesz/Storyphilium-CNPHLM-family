@@ -1,36 +1,80 @@
 /* ============ RESPONSIVE ============ */
-/* Шапка: не даём импорту/экспорту уезжать за край на средних и узких окнах */
+
+/* Планшеты и средние окна: шапка остаётся в одну строку */
 @media (max-width: 1320px) {
     .topbar .brand .family { display: none; }
-    .topbar { gap: 8px; }
-    .topbar select { max-width: 150px; }
-}
-@media (max-width: 1040px) {
-    .topbar .brand { display: none; }
-    .topbar { padding: 0 10px; gap: 6px; }
-    .topbar select { max-width: 126px; }
-    .project-selector select { max-width: 120px; }
-    .topbar #paletteBtn { padding: 6px 8px; }
-}
-@media (max-width: 640px) {
-    .topbar { gap: 4px; padding: 0 6px; }
-    .topbar select { max-width: 104px; }
-    .topbar #focusBtn { display: none; }
+    .topbar .brand .sep { display: none; }
+    .topbar { gap: 7px; padding: 0 12px; }
+    .topbar select,
+    .topbar .select { max-width: 140px; }
     .topbar #paletteBtn span { display: none; }
-    .topbar .btn-sm { padding: 6px 7px; font-size: 12px; }
+    .topbar #paletteBtn { padding: 0 9px; min-width: 32px; }
+    .statusbar .hint { display: none; }
 }
+
+@media (max-width: 1240px) {
+    .editor-toolbar .actions .tbtn-label,
+    .editor-toolbar .typewriter-toggle .tbtn-label { display: none; }
+}
+@media (max-width: 1120px) {
+    .editor-toolbar { gap: 4px; padding: 5px 8px; }
+    .editor-toolbar .group { gap: 1px; }
+    .editor-toolbar .group + .group { padding-left: 4px; margin-left: 0; }
+    .editor-toolbar .group-label { display: none; }
+    .editor-toolbar .tbtn { padding: 5px 7px; }
+    .view-header { padding: 13px 18px; }
+    .view-body { padding: 16px 18px 24px; }
+}
+
+@media (max-width: 1040px) {
+    .topbar { padding: 0 10px; gap: 6px; }
+    .topbar .topbar-sep { display: none; }
+    .topbar #focusBtn { display: none; }
+    .topbar select,
+    .topbar .select { max-width: 150px; }
+    .topbar #themeSelect { max-width: 190px; }
+    .project-selector select { max-width: 140px; }
+    .main-nav { padding: 0 6px; }
+    .main-nav button { padding: 0 11px; gap: 6px; font-size: 12.5px; }
+    .statusbar { gap: 12px; padding: 0 10px; }
+}
+
 @media (max-width: 900px) {
-    :root { --sidebar-width: 240px; }
-    .script-area { padding: 1cm 1.2cm; font-size: 12pt; }
-    .reader-page { padding: 40px 30px; }
+    :root { --sidebar-width: 260px; }
+    .reader-page { padding: 36px 28px; }
+}
+
+/* Узкие окна: бренд сворачивается до значка, элементы шапки сжимаются */
+@media (max-width: 840px) {
+    .topbar .brand .brand-text { display: none; }
+    .topbar .brand { margin-right: 0; }
+    .topbar .topbar-sep { display: none; }
+    .topbar select,
+    .topbar .select { max-width: 108px; }
+    .topbar #themeSelect { max-width: 108px; }
+    .project-selector select { max-width: 112px; }
+}
+
+@media (max-width: 640px) {
+    :root { --topbar-h: 48px; --nav-h: 42px; --status-h: 30px; }
+    .topbar { padding: 0 8px; gap: 4px; }
+    .topbar select,
+    .topbar .select { max-width: 96px; padding-left: 8px; font-size: 11.5px; }
+    .topbar #themeSelect { max-width: 96px; }
+    .project-selector select { max-width: 92px; }
+    .project-selector .btn { width: 30px; min-width: 30px; height: 30px; min-height: 30px; }
+    .topbar #focusBtn { display: none; }
+    .topbar .btn-sm { padding: 5px 8px; font-size: 11.5px; min-height: 30px; }
+    .statusbar .stat .stat-label { display: none; }
+    .statusbar .stat { gap: 0; }
 }
 
 @media (max-width: 600px) {
-    #app { padding: 6px 6px 0; }
-    .main-nav button { padding: 6px 10px; font-size: 12px; }
+    #app { padding: 0; }
+    .main-nav button { padding: 0 13px; font-size: 12px; }
     .main-nav button .label { display: none; }
-    .statusbar { overflow-x: auto; }
-    .statusbar .hint { display: none; }
+    .main-nav button .ico { width: 18px; height: 18px; }
+    .main-nav button .ico svg { width: 17px; height: 17px; }
     .modal { min-width: unset; width: 92vw; }
 
     /* Mobile sidebar: slide-in from the LEFT (same as desktop) */
@@ -60,10 +104,29 @@
         box-shadow: none;
     }
 
-    .script-area { padding: 0.8rem; font-size: 11pt; }
-    .reader-page { padding: 24px 16px; font-size: 11pt; }
+    .editor-main { padding: 0; }
+    .script-area {
+        width: 100%;
+        min-height: 0;
+        margin: 0;
+        border-radius: 0;
+        padding: 0.9rem 1rem;
+        font-size: 11pt;
+    }
+    .el-character { margin-left: 30%; }
+    .el-parenthetical { margin-left: 18%; margin-right: 18%; }
+    .el-dialogue { margin-left: 10%; margin-right: 16%; }
+    .reader-wrap { padding: 16px 10px 40px; }
+    .reader-page { padding: 24px 16px; font-size: 11pt; border-radius: 2px; }
+    .reader-controls { padding: 8px 12px; gap: 8px; }
+    .view-header { padding: 12px 14px; }
+    .view-body { padding: 14px 14px 22px; }
 }
 
+@media (max-width: 420px) {
+    #themeSelect { display: none; }
+    .project-selector select { max-width: 84px; }
+}
 
 /* ============ REDUCED MOTION ============ */
 @media (prefers-reduced-motion: reduce) {
@@ -73,4 +136,4 @@
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
-    }
+}

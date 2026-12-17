@@ -12,6 +12,7 @@
     justify-content: center;
     pointer-events: auto;
     background: rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(3px);
 }
 .toast-host {
     inset: auto 20px 20px auto;
@@ -20,9 +21,9 @@
 
 .modal {
     background: var(--bg-surface);
-    border: var(--border-light);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-hover);
+    border: 1px solid var(--border-color);
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
     min-width: 420px;
     max-width: 90vw;
     max-height: 85vh;
@@ -146,8 +147,8 @@ body.focus-mode .editor-side {
     border-right: none;
     box-shadow: none;
 }
-body.focus-mode #app { padding: 10px; }
-body.focus-mode .view-host { border-radius: var(--radius); }
+body.focus-mode #app { padding: 0; }
+body.focus-mode .view-host { border-radius: 0; }
 body.focus-mode .script-area {
     padding: clamp(1.4rem, 5vw, 2rem) clamp(1.4rem, 6vw, 3rem);
     font-size: clamp(13pt, 1.8vw, 15pt);

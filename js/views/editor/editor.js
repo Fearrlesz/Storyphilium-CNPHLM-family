@@ -903,19 +903,19 @@ export function mount(host) {
         mkInsert('transition', 'ТИТР', '', keepFocus)
     ]);
 
-    const actionsGroup = el('div', { class: 'group' }, [
+    const actionsGroup = el('div', { class: 'group actions' }, [
         el('button', {
-            class: 'tbtn', title: 'Найти и заменить (Ctrl+H)', text: '🔍 Поиск',
+            class: 'tbtn', title: 'Найти и заменить (Ctrl+H)', html: '🔍 <span class="tbtn-label">Поиск</span>',
             onmousedown: keepFocus,
             onclick: () => openFindReplace()
         }),
         el('button', {
-            class: 'tbtn', title: 'Заметка к выделенному фрагменту', text: '🗒 Заметка',
+            class: 'tbtn', title: 'Заметка к выделенному фрагменту', html: '🗒 <span class="tbtn-label">Заметка</span>',
             onmousedown: keepFocus,
             onclick: addNoteFromSelection
         }),
         el('button', {
-            class: 'tbtn', title: 'Исправить типографику', text: '✨ Типографика',
+            class: 'tbtn', title: 'Исправить типографику', html: '✨ <span class="tbtn-label">Типографика</span>',
             onmousedown: keepFocus,
             onclick: () => {
                 const text = serializeBlocksToText();
@@ -932,21 +932,21 @@ export function mount(host) {
             }
         }),
         el('button', {
-            class: 'tbtn', title: 'Автоформатировать весь текст', text: '📐 Формат',
+            class: 'tbtn', title: 'Автоформатировать весь текст', html: '📐 <span class="tbtn-label">Формат</span>',
             onmousedown: keepFocus,
             onclick: formatAll
         }),
         el('button', {
-            class: 'tbtn', title: 'Сохранить ревизию', text: '💾 Снимок',
+            class: 'tbtn', title: 'Сохранить ревизию', html: '💾 <span class="tbtn-label">Снимок</span>',
             onmousedown: keepFocus,
             onclick: createSnapshot
         })
     ]);
 
     typewriterToggleBtn = el('button', {
-        class: 'tbtn' + (typewriterMode ? ' is-active' : ''),
+        class: 'tbtn typewriter-toggle' + (typewriterMode ? ' is-active' : ''),
         title: 'Держать строку с курсором по центру',
-        text: '◎ Центр',
+        html: '◎ <span class="tbtn-label">Центр</span>',
         onmousedown: keepFocus,
         onclick: () => {
             typewriterMode = !typewriterMode;
@@ -969,8 +969,8 @@ export function mount(host) {
     sidebarToggleBtn = el('button', {
         id: 'sidebarToggleBtn',
         class: 'tbtn' + (ui.sidebarOpen ? ' is-active' : ''),
-        title: 'Панель навигации',
-        text: '📋',
+        title: 'Панель навигации: сцены, персонажи, заметки',
+        html: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
         onmousedown: keepFocus,
         onclick: toggleSidebar
     });

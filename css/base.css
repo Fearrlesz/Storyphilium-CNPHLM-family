@@ -137,11 +137,25 @@ body {
     transition: background var(--transition-slow), color var(--transition-slow);
 }
 
+::selection {
+    background: color-mix(in srgb, var(--accent) 45%, transparent);
+    color: var(--text-primary);
+}
+
 /* ============ SCROLLBARS ============ */
-::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: var(--accent-border); border-radius: 20px; }
-::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--accent-border) 85%, transparent);
+    border-radius: 20px;
+    border: 3px solid transparent;
+    background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: var(--accent);
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
 
 * {
     scrollbar-width: thin;
