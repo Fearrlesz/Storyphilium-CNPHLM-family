@@ -1,16 +1,118 @@
-// Разбор текста сценария: сцены, персонажи, диалоги, ремарки, действия.
-const SCENE_RE = /^(НАР\.|ИНТ\.|ЭКСТ\.|НАРУЖ\.|ВНУТР\.|ИНТ\/ЭКСТ\.|NAR\.|INT\.|EXT\.)/i;
+// Разбор текста сценария: блоки, сцены, персонажи, диалоги, ремарки, действия.
+// Единая модель блоков используется редактором, читателем, импортом и экспортом.
+const SCENE_RE = /^(НАР\.|ИНТ\.|ЭКСТ\.|НАРУЖ\.|ВНУТР\.|ИНТ\/ЭКСТ\.|ЭКСТ\/ИНТ\.|INT\/EXT\.|NAR\.|INT\.|EXT\.)/i;
 const TRANSITION_RE = /^(ЗАТЕМНЕНИЕ|ПЕРЕХОД\s*:|НАПЛЫВ|СМАЗКА|CUT TO:|FADE|SMASH CUT|DISSOLVE|ТИТР|TITLES?)/i;
 const PAREN_RE = /^\(.*\)$/;
-const UPPER_NAME_RE = /^[А-ЯЁA-Z][А-ЯЁA-Z\s\-'\.\d]*$/;
+const UPPER_NAME_RE = /^[А-ЯЁA-Z][А-ЯЁA-Z\s\-'0-9]*$/;
+const CUE_EXT_RE = /\s*\([^()]*\)\s*$/;
+
+export const BLOCK_TYPES = ['action', 'scene', 'character', 'dialogue', 'parenthetical', 'transition'];
+
+export function normalizeScriptText(text) {
+    return String(text ?? '').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
+}
 
 const isSceneHeading = t => SCENE_RE.test(t);
 const isTransition = t => TRANSITION_RE.test(t);
 const isParenthetical = t => PAREN_RE.test(t);
-const isUpperName = t => t && t.length < 60 && UPPER_NAME_RE.test(t) && !isSceneHeading(t) && !isTransition(t);
+
+// Строка-кандидат в имя персонажа: капс, без знаков конца предложения,
+// допускается расширение в скобках: «ИВАН (В.О.)», «ALEX (CONT'D)».
+function cueBase(t) {
+    return String(t || '').replace(CUE_EXT_RE, '').trim();
+}
+function isUpperName(t) {
+    const base = cueBase(t);
+    return base.length >= 2 && base.length < 60 && UPPER_NAME_RE.test(base) && !isSceneHeading(t) && !isTransition(t);
+}
+
+// Имя персонажа распознаётся, только если сразу следующей непустой строкой
+// идёт реплика или ремарка (без пустой строки-разделителя).
+function isCharacterCueAt(lines, i) {
+    const t = (lines[i] || '').trim();
+    if (!isUpperName(t)) return false;
+    const next = (lines[i + 1] || '').trim();
+    if (!next) return false;
+    if (isSceneHeading(next) || isTransition(next)) return false;
+    if (isParenthetical(next)) return true;
+    if (isUpperName(next)) return false;
+    return true;
+}
+
+/**
+ * Разбирает текст сценария на логические блоки (по одному абзацу/строке).
+ * Возвращает массив { type, text, line }, где type — один из BLOCK_TYPES.
+ * Пустые строки используются как разделители и в результат не попадают.
+ */
+export function parseBlocks(text) {
+    const src = normalizeScriptText(text);
+    if (!src.trim()) return [];
+    const lines = src.split('\n');
+    const blocks = [];
+    let inDialogue = false;
+
+    for (let i = 0; i < lines.length; i++) {
+        const t = lines[i].trim();
+        if (!t) { inDialogue = false; continue; }
+
+        if (isSceneHeading(t)) {
+            blocks.push({ type: 'scene', text: t, line: i });
+            inDialogue = false;
+            continue;
+        }
+        if (isTransition(t)) {
+            blocks.push({ type: 'transition', text: t, line: i });
+            inDialogue = false;
+            continue;
+        }
+        if (isCharacterCueAt(lines, i)) {
+            blocks.push({ type: 'character', text: t, line: i });
+            inDialogue = true;
+            continue;
+        }
+        if (inDialogue && isParenthetical(t)) {
+            blocks.push({ type: 'parenthetical', text: t, line: i });
+            continue;
+        }
+        if (inDialogue) {
+            blocks.push({ type: 'dialogue', text: t, line: i });
+            continue;
+        }
+        blocks.push({ type: 'action', text: t, line: i });
+    }
+    return blocks;
+}
+
+/**
+ * Собирает блоки обратно в канонический текст:
+ * реплика персонажа, ремарки и строки диалога идут через один перенос,
+ * остальные абзацы — через пустую строку.
+ */
+export function blocksToText(blocks) {
+    let out = '';
+    let prevType = null;
+    for (const block of (blocks || [])) {
+        const type = BLOCK_TYPES.includes(block && block.type) ? block.type : 'action';
+        const text = String(block && block.text != null ? block.text : '')
+            .replace(/\u00A0/g, ' ')
+            .replace(/[\r\n]+/g, ' ')
+            .trim();
+        if (!text) continue;
+        if (prevType !== null) {
+            const sameSpeech =
+                (prevType === 'character' && (type === 'parenthetical' || type === 'dialogue')) ||
+                ((prevType === 'parenthetical' || prevType === 'dialogue') && (type === 'parenthetical' || type === 'dialogue'));
+            out += sameSpeech ? '\n' : '\n\n';
+        }
+        out += text;
+        prevType = type;
+    }
+    return out;
+}
 
 export function parseScript(text) {
-    const lines = (text || '').split('\n');
+    const src = normalizeScriptText(text);
+    const blocks = parseBlocks(src);
     const scenes = [];
     const charMap = new Map(); // name -> { name, dialogueWords, lines, scenes: Set }
     let currentScene = null;
@@ -18,61 +120,64 @@ export function parseScript(text) {
 
     const pushScene = () => { if (currentScene) scenes.push(currentScene); };
 
-    for (let i = 0; i < lines.length; i++) {
-        const raw = lines[i];
-        const trimmed = raw.trim();
+    for (const block of blocks) {
+        const raw = block.text;
 
-        if (isSceneHeading(trimmed)) {
+        if (block.type === 'scene') {
             pushScene();
-            const prefix = (trimmed.match(SCENE_RE) || [''])[0].toUpperCase();
-            const rest = trimmed.slice(prefix.length).replace(/^\s*[-–—]?\s*/, '');
-            const parts = rest.split(/\s*[-–—]\s*/);
+            const prefix = (raw.match(SCENE_RE) || [''])[0].toUpperCase();
+            const rest = raw.slice(prefix.length).replace(/^\s*[-–—]?\s*/, '');
+            const parts = rest.split(/\s*[-–—]\s*/).filter(Boolean);
             currentScene = {
                 num: scenes.length + 1,
-                lineIndex: i,
-                raw: trimmed,
+                lineIndex: block.line,
+                raw,
                 prefix,
                 location: parts[0] || '',
-                tod: parts[1] || '',
+                tod: parts.slice(1).join(' — ') || '',
                 characters: new Set(),
                 words: 0,
                 dialogueWords: 0,
                 actionWords: 0,
-                startLine: i,
-                endLine: i
+                startLine: block.line,
+                endLine: block.line
             };
             dialogueTarget = null;
             continue;
         }
 
-        if (currentScene) currentScene.endLine = i;
+        if (currentScene) currentScene.endLine = block.line;
 
-        if (!trimmed) { dialogueTarget = null; continue; }
-        if (isParenthetical(trimmed)) continue; // часть предыдущего диалога
-        if (isTransition(trimmed)) { dialogueTarget = null; continue; }
-
-        // Имя персонажа: смотрим, идёт ли после него реплика (не заголовок, не действие в верхнем регистре).
-        if (isUpperName(trimmed)) {
-            const next = (lines[i + 1] || '').trim();
-            const nextNonEmpty = next || (lines.slice(i + 1).find(l => l.trim()) || '').trim();
-            if (nextNonEmpty && (!UPPER_NAME_RE.test(nextNonEmpty) || PAREN_RE.test(nextNonEmpty) || isParenthetical(nextNonEmpty))) {
-                dialogueTarget = trimmed;
-                if (!charMap.has(trimmed)) charMap.set(trimmed, { name: trimmed, dialogueWords: 0, lines: 0, scenes: new Set() });
-                charMap.get(trimmed).scenes.add(scenes.length + 1);
-                if (currentScene) currentScene.characters.add(trimmed);
-                continue;
+        if (block.type === 'character') {
+            dialogueTarget = raw;
+            if (!charMap.has(raw)) charMap.set(raw, { name: raw, dialogueWords: 0, lines: 0, scenes: new Set() });
+            if (currentScene) {
+                charMap.get(raw).scenes.add(currentScene.num);
+                currentScene.characters.add(raw);
             }
+            continue;
         }
 
-        const words = trimmed.split(/\s+/).filter(Boolean).length;
-        if (dialogueTarget) {
+        if (block.type === 'parenthetical') continue; // часть предыдущего диалога
+
+        if (block.type === 'transition') { dialogueTarget = null; continue; }
+
+        const words = raw.split(/\s+/).filter(Boolean).length;
+
+        if (block.type === 'dialogue' && dialogueTarget) {
             const c = charMap.get(dialogueTarget);
             if (c) { c.dialogueWords += words; c.lines += 1; }
-            if (currentScene) currentScene.dialogueWords += words;
-        } else if (currentScene) {
-            currentScene.actionWords += words;
+            if (currentScene) {
+                currentScene.dialogueWords += words;
+                currentScene.words += words;
+            }
+        } else {
+            dialogueTarget = null;
+            if (currentScene) {
+                currentScene.actionWords += words;
+                currentScene.words += words;
+            }
         }
-        if (currentScene) currentScene.words += words;
     }
     pushScene();
 
