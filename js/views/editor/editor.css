@@ -66,6 +66,32 @@
     color: var(--accent);
 }
 
+/* Поиск и замена в тулбаре */
+.find-bar {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    order: 10;
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-color);
+}
+.find-bar.open { display: flex; }
+.find-bar .input {
+    min-height: 30px;
+    padding: 4px 8px;
+    font-size: 12px;
+}
+.find-bar .find-input,
+.find-bar .replace-input { width: 170px; max-width: 34vw; }
+.find-bar .find-count {
+    font-size: 11px;
+    color: var(--text-light);
+    min-width: 42px;
+    text-align: center;
+}
+
 /* ============ РАБОЧАЯ ОБЛАСТЬ (ЛИСТ БУМАГИ) ============ */
 .script-area {
     /* Формат Letter (США) */

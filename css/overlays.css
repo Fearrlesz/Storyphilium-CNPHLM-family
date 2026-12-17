@@ -199,18 +199,31 @@ body.focus-mode .script-area {
 /* ============ PRINT ============ */
 .print-content { display: none; }
 @media print {
-    body {
-        background: #fff; padding: 0; margin: 0; overflow: visible;
+    @page {
+        size: Letter;
+        margin: 25.4mm 25.4mm 25.4mm 38.1mm; /* Поля STARC US: слева 1.5", остальные 1" */
+    }
+    html, body {
+        background: #fff !important; padding: 0 !important; margin: 0 !important; overflow: visible !important;
     }
     #app, .toast-host, .modal-host, .exit-focus-btn { display: none !important; }
     .print-content {
         display: block !important;
-        white-space: pre-wrap;
-        font-family: 'Courier Prime', monospace;
+        white-space: normal;
+        font-family: 'Courier Prime', 'Courier New', Courier, monospace;
         font-size: 12pt;
-        padding: 2cm 2.5cm;
-        line-height: 1.55;
+        line-height: 1.2;
         color: #000;
+        background: #fff;
     }
+    .print-content .p-scene { font-weight: 700; text-transform: uppercase; margin-top: 2em; margin-bottom: 1em; }
+    .print-content .p-action { margin-bottom: 1em; }
+    .print-content .p-character { margin-left: 50.8mm; text-transform: uppercase; }
+    .print-content .p-parenthetical { margin-left: 38.1mm; margin-right: 38.1mm; }
+    .print-content .p-dialogue { margin-left: 25.4mm; margin-right: 38.1mm; margin-bottom: 1em; }
+    .print-content .p-transition { text-align: right; text-transform: uppercase; font-weight: 700; margin: 1em 0; }
+    .print-content .p-titlepage { text-align: center; padding-top: 30%; margin-bottom: 3em; }
+    .print-content .p-title { font-size: 16pt; font-weight: 700; text-transform: uppercase; margin-bottom: 0.8em; }
+    .print-content .p-author { margin-bottom: 0.8em; }
 }
 

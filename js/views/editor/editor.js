@@ -966,6 +966,7 @@ export function mount(host) {
     });
 
     sidebarToggleBtn = el('button', {
+        id: 'sidebarToggleBtn',
         class: 'tbtn' + (ui.sidebarOpen ? ' is-active' : ''),
         title: 'Панель навигации',
         text: '📋',
@@ -1098,10 +1099,10 @@ export function mount(host) {
         renderEditor();
         resetHistory(store.state.project.content || '');
     }));
-    _unsubs.push(store.on('content:changed', () => {
+    _unsubs.push(store.on('content:changed', (info) => {
         // Синхронизация, если текст изменился извне (не в этом редакторе)
         if (suppressStoreSync) return;
-        if (editorContainer && !editorContainer.contains(document.activeElement)) {
+        if (info?.external || (editorContainer && !editorContainer.contains(document.activeElement))) {
             renderEditor();
             resetHistory(store.state.project.content || '');
         }

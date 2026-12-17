@@ -8,6 +8,7 @@ export function el(tag, attrs = {}, children = []) {
         if (k === 'class') node.className = v;
         else if (k === 'html') node.innerHTML = v;
         else if (k === 'text') node.textContent = v;
+        else if (k === 'value') { node.value = v; }
         else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2).toLowerCase(), v);
         else if (v !== null && v !== undefined && v !== false) node.setAttribute(k, v);
     }
@@ -25,8 +26,10 @@ export function escapeHtml(s) {
 /* ---------- Toasts ---------- */
 const toastHost = () => document.getElementById('toast-host');
 export function toast(text, kind = '') {
+    const host = toastHost();
+    if (!host) return;
     const node = el('div', { class: 'toast ' + kind, text });
-    toastHost().appendChild(node);
+    host.appendChild(node);
     setTimeout(() => {
         node.style.transition = 'opacity 0.3s, transform 0.3s';
         node.style.opacity = '0';
@@ -137,8 +140,10 @@ export function debounce(fn, wait = 300) {
     let t = null;
     return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
 }
-export function downloadBlob(content, filename, mime) {
-    const blob = content instanceof Blob ? content : new Blob(['\uFEFF' + content], { type: mime });
+export function downloadBlob(content, filename, mime, { bom = true } = {}) {
+    const blob = content instanceof Blob
+        ? content
+        : new Blob([(bom ? '\uFEFF' : '') + String(content)], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = el('a', { href: url, download: filename });
     document.body.appendChild(a);

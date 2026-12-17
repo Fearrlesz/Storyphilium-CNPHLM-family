@@ -4,6 +4,7 @@ import { $, el, toast, promptDialog, confirmDialog } from './ui.js';
 import { parseScript } from './parser.js';
 import { pomodoro } from './features.js';
 import { runExport, EXPORT_FORMATS } from './exports.js';
+import { pickImportFile } from './import.js';
 
 const THEMES = [
     ['cosmic', '🌌 Космос'], ['espresso', '☕ Эспрессо'],
@@ -54,6 +55,7 @@ function getCommands() {
     for (const f of EXPORT_FORMATS) {
         cmds.push({ id: 'export:' + f.id, ico: '📤', label: 'Экспорт: ' + f.label, run: () => runExport(f.id) });
     }
+    cmds.push({ id: 'import', ico: '📥', label: 'Импорт сценария или проекта…', run: () => pickImportFile() });
     cmds.push({ id: 'snapshot', ico: '💾', label: 'Сохранить ревизию', run: () => {
         store.addVersion('Снимок ' + new Date().toLocaleString('ru-RU'));
         if (store.state.saveStatus === 'saved') toast('Снимок сохранён', 'ok');
@@ -89,16 +91,13 @@ function getCommands() {
             id: 'scene:' + s.num, ico: '🎬',
             label: `Сцена ${s.num}: ${s.location}${s.tod ? ' — ' + s.tod : ''}`,
             run: () => {
-                location.hash = '#/editor';
-                waitForElement('scriptInput', ta => {
-                    const lines = (store.state.project.content || '').split('\n');
-                    let pos = 0;
-                    for (let i = 0; i < s.lineIndex; i++) pos += lines[i].length + 1;
-                    ta.focus();
-                    ta.setSelectionRange(pos, pos);
-                    const lh = parseFloat(getComputedStyle(ta).lineHeight) || 30;
-                    ta.scrollTop = s.lineIndex * lh - 120;
-                });
+                const jump = () => import('./views/editor/editor.js').then(m => m.focusScene(s.num));
+                if (location.hash === '#/editor') {
+                    jump();
+                } else {
+                    location.hash = '#/editor';
+                    waitForElement('scriptEditor', jump);
+                }
             }
         });
     }

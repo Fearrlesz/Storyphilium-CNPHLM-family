@@ -371,7 +371,7 @@ class Store {
     }
 
     /* -------- content & blocks -------- */
-    _applyContent(text, blocks = null) {
+    _applyContent(text, blocks = null, { external = false } = {}) {
         const prev = this.state.project.content || '';
         const prevW = prev.trim() ? prev.trim().split(/\s+/).length : 0;
         const newW = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -381,16 +381,16 @@ class Store {
         if (delta > 0) this._addProgress(delta);
         this.state.sessionWords += Math.max(0, delta);
         this._scheduleSave();
-        this.emit('content:changed');
+        this.emit('content:changed', { external });
     }
 
-    setContent(text) {
-        this._applyContent(String(text ?? ''));
+    setContent(text, options = {}) {
+        this._applyContent(String(text ?? ''), null, options);
     }
 
-    setBlocks(blocks) {
+    setBlocks(blocks, options = {}) {
         const normalized = normalizeBlocks(blocks);
-        this._applyContent(blocksToText(normalized), normalized);
+        this._applyContent(blocksToText(normalized), normalized, options);
     }
 
     getBlocks() {

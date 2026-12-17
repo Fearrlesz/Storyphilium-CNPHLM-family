@@ -2,6 +2,7 @@
 import { store } from './store.js';
 import { $, el, toast, promptDialog, confirmDialog, todayKey, fmtNum } from './ui.js';
 import { EXPORT_FORMATS, exportBackup, runExport } from './exports.js';
+import { pickImportFile } from './import.js';
 import { openPalette } from './palette.js';
 import { pomodoro, computeStreak } from './features.js';
 
@@ -32,12 +33,14 @@ const THEMES = [
 let currentView = null;
 let currentMount = null;
 
-/* ✅ ИСПРАВЛЕНО: общий помощник — свернуть панель редактора после mount */
+/* Общий помощник — свернуть панель редактора после mount.
+   Состояние синхронизируется с UI-store, чтобы кнопка-переключатель не расходилась с панелью. */
 function autoCloseEditorSidebar(host) {
     const side = host.querySelector('.editor-side');
-    if (side && !side.classList.contains('closed')) {
-        side.classList.add('closed');
-    }
+    if (!side) return;
+    if (store.state.ui.sidebarOpen) store.setUI({ sidebarOpen: false });
+    side.classList.add('closed');
+    host.querySelector('#sidebarToggleBtn')?.classList.remove('is-active');
 }
 
 function buildTopbar() {
@@ -92,6 +95,14 @@ function buildTopbar() {
     // Focus
     top.appendChild(el('button', { class: 'btn btn-secondary btn-icon', id: 'focusBtn', title: 'Фокус (Ctrl+F)', text: '◎', onclick: () => store.setUI({ focus: !store.state.ui.focus }) }));
 
+    // Import
+    top.appendChild(el('button', {
+        class: 'btn btn-secondary btn-sm',
+        text: 'Импорт',
+        title: 'Импорт сценария (.fountain, .fdx, .txt, .md) или проекта (.json)',
+        onclick: pickImportFile
+    }));
+
     // Export
     const expSel = el('select', { class: 'select', style: 'padding:6px 8px;font-size:12px;' });
     for (const f of EXPORT_FORMATS) expSel.appendChild(el('option', { value: f.id, text: f.label }));
@@ -112,7 +123,7 @@ function buildNav() {
     nav.innerHTML = '';
     for (const [id, ico, label] of VIEWS) {
         const btn = el('button', {
-            class: id === store.state.ui.view ? 'active' : '',
+            class: id === store.state.ui.view ? 'is-active' : '',
             html: `<span class="ico">${ico}</span><span class="label">${label}</span>`,
             onclick: () => { location.hash = '#/' + id; }
         });
@@ -154,7 +165,7 @@ function buildStatusbar() {
         onclick: exportBackup
     }));
 
-    bar.appendChild(el('span', { class: 'stat hint', html: '<kbd>Ctrl+K</kbd> палитра <kbd>Ctrl+F</kbd> фокус <kbd>Ctrl+S</kbd> сохранить' }));
+    bar.appendChild(el('span', { class: 'stat hint', html: '<kbd>Ctrl+K</kbd> палитра <kbd>Ctrl+H</kbd> поиск <kbd>Ctrl+F</kbd> фокус <kbd>Ctrl+S</kbd> сохранить' }));
 }
 
 function applyTheme() {
@@ -200,7 +211,7 @@ function renderView() {
     currentView = route;
 
     document.querySelectorAll('.main-nav button').forEach(b => {
-        b.classList.toggle('active', b.dataset.route === route);
+        b.classList.toggle('is-active', b.dataset.route === route);
     });
 
     try {
@@ -252,8 +263,7 @@ document.addEventListener('keydown', e => {
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); store.setUI({ focus: !store.state.ui.focus }); return; }
     if (mod && e.key.toLowerCase() === 'h') {
         e.preventDefault();
-        location.hash = '#/editor';
-        toast('Поиск в редакторе: Ctrl+F браузера', 'warn');
+        openEditorFind();
         return;
     }
     if (mod && e.key.toLowerCase() === 't') {
@@ -265,14 +275,34 @@ document.addEventListener('keydown', e => {
         for (const s of selAll) if (s.querySelector(`option[value="${next}"]`)) s.value = next;
         return;
     }
-    if (mod && !e.shiftKey && e.key >= '1' && e.key <= '7') {
-        if (currentRoute() !== 'editor') return;
-        // Пропустим — редактор слушает сам через textarea
-    }
     if (e.key === 'Escape' && store.state.ui.focus) {
         store.setUI({ focus: false });
     }
 });
+
+/* Открывает поиск/замену редактора с любого экрана. */
+function openEditorFind() {
+    const open = () => import('./views/editor/editor.js').then(m => m.openFindReplace?.());
+    if (currentRoute() === 'editor' && document.getElementById('scriptEditor')) {
+        open();
+        return;
+    }
+    location.hash = '#/editor';
+    waitForEditor(open);
+}
+
+function waitForEditor(callback, timeout = 2500) {
+    const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const check = () => {
+        if (document.getElementById('scriptEditor')) return callback();
+        const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        if (now - start >= timeout) return;
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);
+        else setTimeout(check, 30);
+    };
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(check);
+    else setTimeout(check, 30);
+}
 
 /* ---- Подписки ---- */
 store.on('ui:changed', patch => {
