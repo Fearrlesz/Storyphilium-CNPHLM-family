@@ -2,6 +2,7 @@
 ### Сценарный редактор для тех, кто пишет не ради денег, а ради идеи
 
 > **Часть экосистемы «Синефилиум»** — проекта для киноманов, где оценки фильмов перерастают в создание собственных историй.  
+> 🚀 Приложение: [fearrlesz.github.io/Storyphilium-CNPHLM-family](https://fearrlesz.github.io/Storyphilium-CNPHLM-family/)  
 > 🔗 Основной сайт: [cinephilium-frontendnew.vercel.app](https://cinephilium-frontendnew.vercel.app)
 
 ![Версия](https://img.shields.io/badge/версия-2.0.0-blue)
